@@ -42,7 +42,6 @@ import org.slf4j.LoggerFactory;
 public class Parser {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(Parser.class);
-	private static final UmsConfiguration CONFIGURATION = PMS.getConfiguration();
 	public static final String MANUAL_PARSER = "NO_PARSER";
 
 	/**
@@ -276,10 +275,19 @@ public class Parser {
 						return thumb;
 					}
 				}
-				if (CONFIGURATION.isUseMplayerForVideoThumbs()) {
+				UmsConfiguration configuration = PMS.getConfiguration();
+				if (configuration.isUseMplayerForVideoThumbs()) {
 					//Mplayer parsing
 					thumb = MPlayerParser.getThumbnail(media, inputFile, seekPosition);
 					if (thumb != null) {
+						return thumb;
+					}
+				}
+				if (configuration.isUseJavaCVForVideoThumbs() && file != null && inputFile.getPush() == null && file.isFile()) {
+					double seconds = seekPosition != null ? seekPosition : configuration.getThumbnailSeekPos();
+					thumb = JavaCVThumbnailer.getThumbnail(file, media, (int) Math.min(seconds, media.getDurationInSeconds()));
+					if (thumb != null) {
+						media.setThumbnailSource(ThumbnailSource.JAVACV_SEEK);
 						return thumb;
 					}
 				}

@@ -63,6 +63,10 @@
 		<jgoodies-looks-version>2.7.0</jgoodies-looks-version>
 
 		<sevenzip-version>16.02-2.01</sevenzip-version>
+		<!-- Unsupported targets resolve the portable Java bindings and use the external thumbnailer. -->
+		<javacv-native-classifier/>
+		<javacv-version>1.5.14</javacv-version>
+		<javacv-ffmpeg-version>8.1.2-${javacv-version}</javacv-ffmpeg-version>
 		<logback-version>1.6.4</logback-version>
 
 		<project.encoding>UTF-8</project.encoding>
@@ -112,6 +116,36 @@
 		<maven.compiler.release>${project.jre-version}</maven.compiler.release>
 	</properties>
 	<dependencies>
+		<!-- Only the FFmpeg backend is used by the thumbnailer. -->
+		<dependency>
+			<groupId>org.bytedeco</groupId>
+			<artifactId>javacv</artifactId>
+			<version>${javacv-version}</version>
+			<exclusions>
+				<exclusion>
+					<groupId>*</groupId>
+					<artifactId>*</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>org.bytedeco</groupId>
+			<artifactId>ffmpeg</artifactId>
+			<version>${javacv-ffmpeg-version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.bytedeco</groupId>
+			<artifactId>javacpp</artifactId>
+			<version>${javacv-version}</version>
+			<classifier>${javacv-native-classifier}</classifier>
+		</dependency>
+		<dependency>
+			<groupId>org.bytedeco</groupId>
+			<artifactId>ffmpeg</artifactId>
+			<version>${javacv-ffmpeg-version}</version>
+			<classifier>${javacv-native-classifier}</classifier>
+			<scope>runtime</scope>
+		</dependency>
 		<dependency>
 			<groupId>org.slf4j</groupId>
 			<artifactId>slf4j-api</artifactId>
@@ -978,6 +1012,10 @@
 		<profile>
 			<id>windows</id>
 
+			<properties>
+				<javacv-native-classifier>windows-x86_64</javacv-native-classifier>
+			</properties>
+
 			<build>
 				<plugins>
 					<plugin>
@@ -1394,6 +1432,10 @@
 			<activation>
 				<activeByDefault>true</activeByDefault>
 			</activation>
+
+			<properties>
+				<javacv-native-classifier>linux-arm64</javacv-native-classifier>
+			</properties>
 
 			<build>
 				<plugins>
@@ -1985,6 +2027,10 @@
 				<activeByDefault>true</activeByDefault>
 			</activation>
 
+			<properties>
+				<javacv-native-classifier>linux-x86_64</javacv-native-classifier>
+			</properties>
+
 			<build>
 				<plugins>
 					<plugin>
@@ -2138,6 +2184,10 @@
 			<activation>
 				<activeByDefault>false</activeByDefault>
 			</activation>
+			<properties>
+				<javacv-native-classifier>macosx-x86_64</javacv-native-classifier>
+			</properties>
+
 			<build>
 				<plugins>
 					<plugin>
@@ -2386,6 +2436,10 @@
 			<activation>
 				<activeByDefault>false</activeByDefault>
 			</activation>
+			<properties>
+				<javacv-native-classifier>macosx-x86_64</javacv-native-classifier>
+			</properties>
+
 			<build>
 				<plugins>
 					<plugin>
@@ -2633,6 +2687,10 @@
 			<activation>
 				<activeByDefault>false</activeByDefault>
 			</activation>
+			<properties>
+				<javacv-native-classifier>macosx-arm64</javacv-native-classifier>
+			</properties>
+
 			<build>
 				<plugins>
 					<plugin>
@@ -2881,6 +2939,10 @@
 			<activation>
 				<activeByDefault>false</activeByDefault>
 			</activation>
+			<properties>
+				<javacv-native-classifier>macosx-arm64</javacv-native-classifier>
+			</properties>
+
 			<build>
 				<plugins>
 					<plugin>
@@ -3623,6 +3685,10 @@
 				</property>
 			</activation>
 
+			<properties>
+				<javacv-native-classifier>windows-x86_64</javacv-native-classifier>
+			</properties>
+
 			<build>
 				<plugins>
 					<!-- Plugin to assemble a jar with dependencies -->
@@ -3933,6 +3999,10 @@
 		</profile>
 		<profile>
 			<id>quickrun-windows</id>
+			<properties>
+				<javacv-native-classifier>windows-x86_64</javacv-native-classifier>
+			</properties>
+
 			<build>
 				<plugins>
 					<plugin>
@@ -4075,6 +4145,28 @@
 		</profile>
 		<profile>
 			<id>quickrun-macos</id>
+			<properties>
+				<javacv-native-classifier>macosx-x86_64</javacv-native-classifier>
+			</properties>
+
+			<!-- This profile runs on both Intel and Apple Silicon. -->
+			<dependencies>
+				<dependency>
+					<groupId>org.bytedeco</groupId>
+					<artifactId>javacpp</artifactId>
+					<version>${javacv-version}</version>
+					<classifier>macosx-arm64</classifier>
+					<scope>runtime</scope>
+				</dependency>
+				<dependency>
+					<groupId>org.bytedeco</groupId>
+					<artifactId>ffmpeg</artifactId>
+					<version>${javacv-ffmpeg-version}</version>
+					<classifier>macosx-arm64</classifier>
+					<scope>runtime</scope>
+				</dependency>
+			</dependencies>
+
 			<build>
 				<plugins>
 					<plugin>
@@ -4227,6 +4319,10 @@
 				<activeByDefault>true</activeByDefault>
 			</activation>
 
+			<properties>
+				<javacv-native-classifier>linux-x86_64</javacv-native-classifier>
+			</properties>
+
 			<build>
 				<plugins>
 					<plugin>
@@ -4332,6 +4428,28 @@
 		</profile>
 		<profile>
 			<id>testing-macos</id>
+			<properties>
+				<javacv-native-classifier>macosx-x86_64</javacv-native-classifier>
+			</properties>
+
+			<!-- This profile runs on both Intel and Apple Silicon. -->
+			<dependencies>
+				<dependency>
+					<groupId>org.bytedeco</groupId>
+					<artifactId>javacpp</artifactId>
+					<version>${javacv-version}</version>
+					<classifier>macosx-arm64</classifier>
+					<scope>runtime</scope>
+				</dependency>
+				<dependency>
+					<groupId>org.bytedeco</groupId>
+					<artifactId>ffmpeg</artifactId>
+					<version>${javacv-ffmpeg-version}</version>
+					<classifier>macosx-arm64</classifier>
+					<scope>runtime</scope>
+				</dependency>
+			</dependencies>
+
 			<build>
 				<plugins>
 					<plugin>
@@ -4379,6 +4497,10 @@
 		</profile>
 		<profile>
 			<id>testing-windows</id>
+			<properties>
+				<javacv-native-classifier>windows-x86_64</javacv-native-classifier>
+			</properties>
+
 			<build>
 				<plugins>
 					<plugin>
