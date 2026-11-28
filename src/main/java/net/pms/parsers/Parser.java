@@ -42,7 +42,6 @@ import org.slf4j.LoggerFactory;
 public class Parser {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(Parser.class);
-	private static final UmsConfiguration CONFIGURATION = PMS.getConfiguration();
 	public static final String MANUAL_PARSER = "NO_PARSER";
 
 	/**
@@ -276,11 +275,30 @@ public class Parser {
 						return thumb;
 					}
 				}
-				if (CONFIGURATION.isUseMplayerForVideoThumbs()) {
+				UmsConfiguration configuration = PMS.getConfiguration();
+				if (configuration.isUseMplayerForVideoThumbs()) {
 					//Mplayer parsing
 					thumb = MPlayerParser.getThumbnail(media, inputFile, seekPosition);
 					if (thumb != null) {
 						return thumb;
+					}
+				}
+				if (configuration.isUseJCodecForVideoThumbs() && file != null && file.isFile() &&
+					(FormatConfiguration.MP4.equals(media.getContainer()) || FormatConfiguration.MOV.equals(media.getContainer())) &&
+					media.getDefaultVideoTrack() != null && media.getDefaultVideoTrack().isH264()) {
+					// Use the same whole-second seek as the FFmpeg thumbnailer.
+					double seconds = seekPosition != null ? seekPosition : configuration.getThumbnailSeekPos();
+					try {
+						byte[] jpeg = JCodecThumbnailer.getThumbnail(file, (int) Math.min(seconds, media.getDurationInSeconds()));
+						if (jpeg != null) {
+							thumb = DLNAThumbnail.toThumbnail(jpeg);
+							if (thumb != null) {
+								media.setThumbnailSource(ThumbnailSource.JCODEC_SEEK);
+								return thumb;
+							}
+						}
+					} catch (IOException e) {
+						LOGGER.debug("JCodec could not generate a thumbnail for {}", file, e);
 					}
 				}
 				//FFmpeg parsing

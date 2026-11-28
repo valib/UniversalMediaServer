@@ -28,7 +28,8 @@ public enum ThumbnailSource {
 	RADIOBROWSER,
 	EMBEDDED,
 	PLAYLIST,
-	USER;
+	USER,
+	JCODEC_SEEK;
 
 	public static ThumbnailSource valueOfName(String value) {
 		try {

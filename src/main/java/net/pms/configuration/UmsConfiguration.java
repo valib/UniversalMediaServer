@@ -453,6 +453,7 @@ public class UmsConfiguration extends BaseConfiguration {
 	private static final String KEY_USE_EMBEDDED_SUBTITLES_STYLE = "use_embedded_subtitles_style";
 	private static final String KEY_USE_API_INFO = "use_api_info";
 	private static final String KEY_USE_TMDB_INFO = "use_tmdb_info";
+	private static final String KEY_USE_JCODEC_FOR_THUMBS = "use_jcodec_for_video_thumbs";
 	private static final String KEY_USE_MPLAYER_FOR_THUMBS = "use_mplayer_for_video_thumbs";
 	private static final String KEY_USE_SYMLINKS_TARGET_FILE = "use_symlinks_target_file";
 	private static final String KEY_UUID = "uuid";
@@ -4201,6 +4202,14 @@ public class UmsConfiguration extends BaseConfiguration {
 
 	public boolean isMuxAllAudioTracks() {
 		return getBoolean(KEY_MUX_ALLAUDIOTRACKS, false);
+	}
+
+	public void setUseJCodecForVideoThumbs(boolean value) {
+		configuration.setProperty(KEY_USE_JCODEC_FOR_THUMBS, value);
+	}
+
+	public boolean isUseJCodecForVideoThumbs() {
+		return getBoolean(KEY_USE_JCODEC_FOR_THUMBS, false);
 	}
 
 	public void setUseMplayerForVideoThumbs(boolean value) {
