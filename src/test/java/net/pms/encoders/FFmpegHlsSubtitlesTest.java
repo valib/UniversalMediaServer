@@ -139,6 +139,18 @@ class FFmpegHlsSubtitlesTest {
 	}
 
 	@Test
+	void exposesOneCompleteVodSubtitleTrackAndSixSecondVideoSegments() {
+		item.getMediaInfo().setDuration(13.25);
+		String subtitles = HlsHelper.getHLSm3u8ForRendition(item, renderer, "/", "NONE_NONE_1");
+		assertTrue(subtitles.contains("#EXT-X-TARGETDURATION:14\n"));
+		assertTrue(subtitles.contains("/NONE_NONE_1/0.vtt"));
+		assertEquals(1, subtitles.lines().filter(line -> line.startsWith("#EXTINF:")).count());
+		String video = HlsHelper.getHLSm3u8ForRendition(item, renderer, "/", "HD_NONE");
+		assertTrue(video.contains("#EXT-X-TARGETDURATION:6\n"));
+		assertEquals(3, video.lines().filter(line -> line.startsWith("#EXTINF:")).count());
+	}
+
+	@Test
 	void audioRenditionsDoNotBurnVideoSubtitles() throws Exception {
 		item.setMediaSubtitle(item.getMediaInfo().getSubtitlesTracks().get(1));
 		params.setHlsConfiguration(HlsHelper.getByKey("NONE_AAC-LC_0"));

@@ -19,8 +19,8 @@ package net.pms.encoders;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import net.pms.configuration.FormatConfiguration;
 import net.pms.configuration.UmsConfiguration;
+import net.pms.io.InternalJavaProcessImpl;
 import net.pms.io.OutputParams;
 import net.pms.io.ProcessWrapper;
 import net.pms.media.MediaInfo;
@@ -47,13 +47,16 @@ public class FFmpegHlsVideo extends FFMpegVideo {
 	}
 
 	@Override
-	public synchronized ProcessWrapper launchTranscode(
+	public ProcessWrapper launchTranscode(
 			StoreItem resource,
 			MediaInfo media,
 			OutputParams params
 	) throws IOException {
 		List<String> command = buildCommand(resource, media, params);
-		return command == null ? null : runHlsTranscodeProcess(params, command);
+		if (command == null) {
+			return null;
+		}
+		return new InternalJavaProcessImpl(HlsTranscodeCache.open(resource, media, params, command));
 	}
 
 	List<String> buildCommand(StoreItem resource, MediaInfo media, OutputParams params) throws IOException {
@@ -77,8 +80,6 @@ public class FFmpegHlsVideo extends FFMpegVideo {
 
 		cmdList.add(getExecutable());
 
-		// XXX squashed bug - without this, ffmpeg hangs waiting for a confirmation
-		// that it can write to a file that already exists i.e. the named pipe
 		cmdList.add("-y");
 
 		setLogLevel(cmdList, configuration);
@@ -89,16 +90,6 @@ public class FFmpegHlsVideo extends FFMpegVideo {
 
 		// Decoding threads and GPU decoding
 		setDecodingOptions(cmdList, configuration, false);
-
-		if (params.getTimeSeek() > 0) {
-			cmdList.add("-ss");
-			cmdList.add("" + (int) params.getTimeSeek());
-		}
-
-		if (params.getTimeEnd() > 0 && !needSubtitle) {
-			cmdList.add("-t");
-			cmdList.add(String.valueOf(params.getTimeEnd() - params.getTimeSeek()));
-		}
 
 		//don't decode stream if not needed
 		if (!needVideo) {
@@ -129,10 +120,6 @@ public class FFmpegHlsVideo extends FFMpegVideo {
 		if (needSubtitle) {
 			cmdList.add("-map");
 			cmdList.add("0:s:" + hlsConfiguration.subtitle);
-			if (params.getTimeEnd() > 0) {
-				cmdList.add("-t");
-				cmdList.add(String.valueOf(params.getTimeEnd()));
-			}
 		} else {
 			cmdList.add("-sn");
 		}
@@ -150,6 +137,7 @@ public class FFmpegHlsVideo extends FFMpegVideo {
 		//remove data
 		cmdList.add("-dn");
 		cmdList.add("-copyts");
+		cmdList.add("-start_at_zero");
 
 		//setup video
 		if (needVideo) {
@@ -247,21 +235,6 @@ public class FFmpegHlsVideo extends FFMpegVideo {
 
 		// Encoder threads
 		setEncodingThreads(cmdList, configuration);
-
-		cmdList.add("-f");
-		if (needSubtitle && !needAudio && !needVideo) {
-			cmdList.add("webvtt");
-		} else {
-			cmdList.add(FormatConfiguration.MPEGTS);
-			cmdList.add("-skip_estimate_duration_from_pts");
-			cmdList.add("1");
-			cmdList.add("-use_wallclock_as_timestamps");
-			cmdList.add("1");
-			//transcodeOptions.add("-mpegts_flags");
-			//transcodeOptions.add("latm");
-			cmdList.add("-movflags");
-			cmdList.add("frag_keyframe"); //frag_keyframe
-		}
 
 		return cmdList;
 	}

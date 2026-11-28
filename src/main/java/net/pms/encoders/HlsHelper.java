@@ -288,12 +288,18 @@ public class HlsHelper {
 	public static String getHLSm3u8ForRendition(StoreItem resource, Renderer renderer, String baseUrl, String rendition) {
 		if (resource.getMediaInfo() != null) {
 			int hlsVersion = renderer.getHlsVersion();
-			Double duration = resource.getMediaInfo().getDuration();
+			double duration = resource.getMediaInfo().getDurationInSeconds();
+			if (!Double.isFinite(duration)) {
+				return null;
+			}
+			boolean subtitles = rendition.startsWith(NONE_CONF_NAME + "_" + NONE_CONF_NAME + "_");
+			// A VOD subtitle playlist may use a single WebVTT segment for the entire track.
+			double segmentDuration = subtitles && duration > 0 ? duration : DEFAULT_TARGETDURATION;
 			double partLen = duration;
 			String id = resource.getResourceId();
-			String targetDurationStr = String.valueOf(Double.valueOf(Math.ceil(DEFAULT_TARGETDURATION)).intValue());
-			String defaultDurationStr = hlsVersion > 2 ? String.format(Locale.ENGLISH, "%.6f", DEFAULT_TARGETDURATION) : targetDurationStr;
-			String filename = rendition.startsWith(NONE_CONF_NAME + "_" + NONE_CONF_NAME + "_") ? "vtt" : "ts";
+			String targetDurationStr = String.valueOf((long) Math.ceil(segmentDuration));
+			String defaultDurationStr = hlsVersion > 2 ? String.format(Locale.ENGLISH, "%.6f", segmentDuration) : targetDurationStr;
+			String filename = subtitles ? "vtt" : "ts";
 			StringBuilder sb = new StringBuilder();
 			sb.append("#EXTM3U\n");
 			if (hlsVersion > 1) {
@@ -306,7 +312,7 @@ public class HlsHelper {
 			int partCount = 0;
 			while (partLen > 0) {
 				sb.append("#EXTINF:");
-				if (partLen >= DEFAULT_TARGETDURATION) {
+				if (partLen >= segmentDuration) {
 					sb.append(defaultDurationStr);
 				} else if (hlsVersion > 2) {
 					sb.append(String.format(Locale.ENGLISH, "%.6f", partLen));
@@ -315,7 +321,7 @@ public class HlsHelper {
 				}
 				sb.append(",\n");
 				sb.append(baseUrl).append(id).append("/hls/").append(rendition).append("/").append(partCount).append(".").append(filename).append("\n");
-				partLen -= DEFAULT_TARGETDURATION;
+				partLen -= segmentDuration;
 				partCount++;
 			}
 			sb.append("#EXT-X-ENDLIST\n");
