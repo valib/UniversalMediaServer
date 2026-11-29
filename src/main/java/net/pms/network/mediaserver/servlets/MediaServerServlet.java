@@ -44,6 +44,7 @@ import net.pms.image.BufferedImageFilterChain;
 import net.pms.image.ImagesUtil;
 import net.pms.io.OutputParams;
 import net.pms.io.ProcessWrapper;
+import net.pms.io.SizeLimitInputStream;
 import net.pms.media.MediaInfo;
 import net.pms.media.MediaType;
 import net.pms.media.subtitle.MediaSubtitle;
@@ -284,11 +285,13 @@ public class MediaServerServlet extends MediaServerHttpServlet {
 		}
 	}
 
-	private static void sendMediaResponse(HttpServletRequest req, HttpServletResponse resp, final Renderer renderer, StoreResource resource, String filename) throws IOException {
+	static void sendMediaResponse(HttpServletRequest req, HttpServletResponse resp, final Renderer renderer, StoreResource resource, String filename) throws IOException {
 		// Request to retrieve a file
 		if (resource instanceof StoreItem item) {
 			TimeRange timeseekrange = getTimeSeekRange(req.getHeader("timeseekrange.dlna.org"));
-			ByteRange range = getRange(req.getHeader("Range"), item.length());
+			long itemLength = item.length();
+			ByteRange requestedRange = getRequestedRange(req.getHeader("Range"), itemLength);
+			ByteRange range = requestedRange == null ? new ByteRange(0L, 0L) : requestedRange;
 			int status = (range.getStart() != 0 || range.getEnd() != 0) ? 206 : 200;
 			StartStopListener startStopListener = null;
 			InputStream inputStream = null;
@@ -442,7 +445,8 @@ public class MediaServerServlet extends MediaServerHttpServlet {
 					timeseekrange.setEnd(splitRange.getEnd());
 				}
 
-				long totalsize = item.length();
+				long totalsize = itemLength;
+				boolean boundedTranscodeRange = totalsize == StoreResource.TRANS_SIZE && requestedRange != null && range.getEnd() < totalsize - 1;
 				boolean ignoreTranscodeByteRangeRequests = renderer.ignoreTranscodeByteRangeRequests();
 
 				// Ignore ByteRangeRequests while media is transcoded
@@ -459,6 +463,8 @@ public class MediaServerServlet extends MediaServerHttpServlet {
 						// ensure that we ignore any byte ranges from a renderer that is seek-by-time exclusive
 						range.setStart(0L);
 						range.setEnd(0L);
+						boundedTranscodeRange = false;
+						status = 200;
 					}
 					inputStream = item.getInputStream(Range.create(range.getStart(), range.getEnd(), timeseekrange.getStart(), timeseekrange.getEnd()));
 
@@ -557,7 +563,13 @@ public class MediaServerServlet extends MediaServerHttpServlet {
 					long remaining = totalsize - range.getStart();
 					long requested = range.getEnd() - range.getStart();
 
-					if (requested != 0) {
+					if (boundedTranscodeRange) {
+						// Limit the body as well as the headers when a renderer probes part of a live transcode.
+						cLoverride = requested + 1;
+						inputStream = new SizeLimitInputStream(inputStream, cLoverride);
+						resp.setHeader("Content-Range", "bytes " + range.getStart() + "-" + range.getEnd() + "/*");
+						status = 206;
+					} else if (requested != 0) {
 						// Determine the range (i.e. smaller of known or requested bytes)
 						long bytes = remaining > -1 ? remaining : inputStream.available();
 
@@ -620,12 +632,22 @@ public class MediaServerServlet extends MediaServerHttpServlet {
 	}
 
 	private static ByteRange getRange(String rangeStr, long streamLength) {
+		ByteRange requestedRange = getRequestedRange(rangeStr, streamLength);
+		return requestedRange == null ? new ByteRange(0L, 0L) : requestedRange;
+	}
+
+	private static ByteRange getRequestedRange(String rangeStr, long streamLength) {
 		List<ByteRange> ranges = parseRanges(rangeStr, streamLength);
 		if (ranges.isEmpty()) {
-			return new ByteRange(0L, 0L);
-		} else {
-			return ranges.get(0);
+			return null;
 		}
+		ByteRange range = ranges.get(0);
+		if (streamLength == StoreResource.TRANS_SIZE && range.getStart() == 0 && range.getEnd() == streamLength - 1) {
+			// The whole transcode was requested. Its last byte is unknown until FFmpeg finishes.
+			// Use the normal full response so the sentinel never becomes its advertised length.
+			return null;
+		}
+		return range;
 	}
 
 	private static List<ByteRange> parseRanges(String rangesStr, long streamLength) {
