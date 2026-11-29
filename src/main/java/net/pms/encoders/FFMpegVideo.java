@@ -1177,8 +1177,11 @@ public class FFMpegVideo extends Engine {
 			 * @todo find a way to automatically select proper stream when media
 			 *       includes multiple video streams
 			 */
-			cmdList.add("-map");
-			cmdList.add("0:V");
+			// FFmpeg already maps the unlabelled video output of our filter graph.
+			if (!videoFilterOptions.contains("-filter_complex")) {
+				cmdList.add("-map");
+				cmdList.add("0:V");
+			}
 
 			cmdList.add("-map");
 			cmdList.add("0:a:" + (media.getAudioTracks().indexOf(params.getAid())));

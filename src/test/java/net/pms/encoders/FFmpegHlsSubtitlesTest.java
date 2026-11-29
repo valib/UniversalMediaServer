@@ -29,6 +29,7 @@ class FFmpegHlsSubtitlesTest {
 	private RealFile item;
 	private OutputParams params;
 	private Renderer renderer;
+	private boolean streamSubtitles = true;
 	private final FFmpegHlsVideo engine =
 			new FFmpegHlsVideo() {
 				@Override
@@ -53,7 +54,7 @@ class FFmpegHlsSubtitlesTest {
 
 					@Override
 					public boolean streamSubsForTranscodedVideo() {
-						return true;
+						return streamSubtitles;
 					}
 
 					@Override
@@ -129,13 +130,61 @@ class FFmpegHlsSubtitlesTest {
 	}
 
 	@Test
-	void ordinaryHlsKeepsSelectableSubtitleRenditions() throws Exception {
+	void ordinaryHlsDefaultsToTheSelectedCzechTrackEvenWhenEnglishIsFlaggedDefault() throws Exception {
 		item.setParent(null);
-		item.setMediaSubtitle(item.getMediaInfo().getSubtitlesTracks().get(1));
+		var tracks = item.getMediaInfo().getSubtitlesTracks();
+		tracks.get(0).setDefault(true);
+		tracks.get(1).setLang("cze");
+		renderer.getUmsConfiguration().setAudioSubLanguages("eng,cs");
+		item.setMediaSubtitle(item.resolveSubtitlesStream("eng", false));
+		assertSame(tracks.get(1), item.getMediaSubtitle());
 		assertFalse(command().contains("-filter_complex"));
 		String playlist = HlsHelper.getHLSm3u8(item, renderer, "/");
-		assertTrue(playlist.contains("NONE_NONE_0.m3u8"));
-		assertTrue(playlist.contains("NONE_NONE_1.m3u8"));
+		var english = playlist.lines().filter(line -> line.contains("NONE_NONE_0.m3u8")).findFirst().orElseThrow();
+		var czech = playlist.lines().filter(line -> line.contains("NONE_NONE_1.m3u8")).findFirst().orElseThrow();
+		assertTrue(english.contains("DEFAULT=NO"), english);
+		assertTrue(czech.contains("DEFAULT=YES"), czech);
+		assertTrue(czech.contains("LANGUAGE=\"cs\""), czech);
+		params.setHlsConfiguration(HlsHelper.getByKey("NONE_NONE_1"));
+		assertTrue(command().contains("0:s:1"));
+	}
+
+	@Test
+	void ordinaryVideoBurnsSelectedTrackWhenRendererCannotStreamSubtitles() throws Exception {
+		item.setParent(null);
+		streamSubtitles = false;
+		item.setMediaSubtitle(item.getMediaInfo().getSubtitlesTracks().get(1));
+		var command = command();
+		assertTrue(command.get(command.indexOf("-filter_complex") + 1).contains(":si=1"));
+		assertFalse(command.contains("0:V"));
+		assertFalse(HlsHelper.getHLSm3u8(item, renderer, "/").contains("TYPE=SUBTITLES"));
+		params.setHlsConfiguration(HlsHelper.getByKey("NONE_AAC-LC_0"));
+		assertFalse(command().contains("-filter_complex"));
+	}
+
+	@Test
+	void ordinaryVideoBurnsSelectedExternalAndBitmapSubtitles() throws Exception {
+		item.setParent(null);
+		var sub = subtitle(100);
+		sub.setExternalFileOnly(new File("film.cs.srt"));
+		item.setMediaSubtitle(sub);
+		var command = command();
+		assertTrue(command.get(command.indexOf("-filter_complex") + 1).contains("film.cs.srt"));
+		var bitmap = item.getMediaInfo().getSubtitlesTracks().get(1);
+		bitmap.setType(SubtitleType.PGS);
+		item.setMediaSubtitle(bitmap);
+		command = command();
+		assertTrue(command.get(command.indexOf("-filter_complex") + 1).contains("0:s:1]overlay"));
+		assertFalse(HlsHelper.getHLSm3u8(item, renderer, "/").contains("TYPE=SUBTITLES"));
+	}
+
+	@Test
+	void disabledSubtitlesSuppressRenditionsAndBurnInForOrdinaryPlayback() throws Exception {
+		item.setParent(null);
+		item.setMediaSubtitle(item.getMediaInfo().getSubtitlesTracks().get(1));
+		renderer.getUmsConfiguration().setDisableSubtitles(true);
+		assertFalse(command().contains("-filter_complex"));
+		assertFalse(HlsHelper.getHLSm3u8(item, renderer, "/").contains("TYPE=SUBTITLES"));
 	}
 
 	@Test

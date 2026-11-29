@@ -31,14 +31,17 @@ import net.pms.Messages;
 import net.pms.PMS;
 import net.pms.configuration.UmsConfiguration;
 import net.pms.media.MediaInfo;
+import net.pms.media.MediaLang;
 import net.pms.media.audio.MediaAudio;
 import net.pms.media.chapter.MediaChapter;
 import net.pms.media.codec.video.H264;
 import net.pms.media.subtitle.MediaSubtitle;
 import net.pms.media.video.MediaVideo;
 import net.pms.renderers.Renderer;
+import net.pms.renderers.devices.WebGuiRenderer;
 import net.pms.store.StoreItem;
 import net.pms.store.container.ChapterFileTranscodeVirtualFolder;
+import net.pms.util.Iso639;
 import net.pms.util.Range;
 import net.pms.util.TimeRange;
 import org.apache.commons.lang3.StringUtils;
@@ -65,8 +68,25 @@ public class HlsHelper {
 	private HlsHelper() {
 	}
 
+	enum SubtitleMode { OFF, WEBVTT, BURN_IN }
+
 	static boolean hasExplicitTrackSelection(StoreItem item) {
 		return item.isInsideTranscodeFolder() || item.getParent() instanceof ChapterFileTranscodeVirtualFolder;
+	}
+
+	static SubtitleMode subtitleMode(StoreItem item, Renderer renderer) {
+		MediaSubtitle selected = item.getMediaSubtitle();
+		if (renderer.getUmsConfiguration().isDisableSubtitles() || (selected != null && selected.getId() == MediaLang.DUMMY_ID)) {
+			return SubtitleMode.OFF;
+		}
+		if (hasExplicitTrackSelection(item)) {
+			return selected == null ? SubtitleMode.OFF : SubtitleMode.BURN_IN;
+		}
+		if (selected == null || (selected.isEmbedded() && selected.getType().isText() &&
+			(renderer instanceof WebGuiRenderer || renderer.streamSubsForTranscodedVideo()))) {
+			return SubtitleMode.WEBVTT;
+		}
+		return SubtitleMode.BURN_IN;
 	}
 
 	public static HlsConfiguration getByKey(String label) {
@@ -199,11 +219,14 @@ public class HlsHelper {
 				}
 			}
 			boolean subtitleAdded = false;
+			boolean offerSubtitles = subtitleMode(item, renderer) == SubtitleMode.WEBVTT;
+			MediaSubtitle selectedSubtitle = item.getMediaSubtitle();
 			for (MediaSubtitle mediaSubtitle : mediaInfo.getSubtitlesTracks()) {
-				if (!hasExplicitTrackSelection(item) && mediaSubtitle.isEmbedded() && mediaSubtitle.getType().isText()) {
+				if (offerSubtitles && mediaSubtitle.isEmbedded() && mediaSubtitle.getType().isText()) {
 					subtitleAdded = true;
 					sb.append("#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"sub1\",CHARACTERISTICS=\"public.accessibility.transcribes-spoken-dialog\",AUTOSELECT=YES");
-					sb.append(",DEFAULT=").append(mediaSubtitle.isDefault() ? "YES" : "NO");
+					boolean isDefault = selectedSubtitle == null ? mediaSubtitle.isDefault() : selectedSubtitle.getId() == mediaSubtitle.getId();
+					sb.append(",DEFAULT=").append(isDefault ? "YES" : "NO");
 					sb.append(",FORCED=NO");
 					String subtitleName;
 					if (StringUtils.isNotBlank(mediaSubtitle.getTitle())) {
@@ -219,7 +242,7 @@ public class HlsHelper {
 						subtitleName = subtitleName.concat(" (forced)");
 					}
 					sb.append(",NAME=\"").append(subtitleName).append("\"");
-					sb.append(",LANGUAGE=\"").append(mediaSubtitle.getLang()).append("\"");
+					sb.append(",LANGUAGE=\"").append(StringUtils.firstNonBlank(Iso639.getISOCode(mediaSubtitle.getLang()), mediaSubtitle.getLang(), MediaLang.UND)).append("\"");
 					sb.append(",URI=\"").append(baseUrl).append(id).append("/hls/").append(NONE_CONF_NAME).append("_").append(NONE_CONF_NAME).append("_").append(mediaSubtitle.getId()).append(".m3u8\"\n");
 				}
 			}

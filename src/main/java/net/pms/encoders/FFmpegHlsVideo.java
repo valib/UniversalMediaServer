@@ -24,7 +24,6 @@ import net.pms.io.InternalJavaProcessImpl;
 import net.pms.io.OutputParams;
 import net.pms.io.ProcessWrapper;
 import net.pms.media.MediaInfo;
-import net.pms.media.MediaLang;
 import net.pms.network.HTTPResource;
 import net.pms.store.StoreItem;
 import org.slf4j.Logger;
@@ -73,6 +72,11 @@ public class FFmpegHlsVideo extends FFMpegVideo {
 		boolean needVideo = hlsConfiguration.video.resolutionWidth > -1;
 		boolean needAudio = hlsConfiguration.audioStream > -1;
 		boolean needSubtitle = hlsConfiguration.subtitle > -1;
+		HlsHelper.SubtitleMode subtitleMode = HlsHelper.subtitleMode(resource, params.getMediaRenderer());
+		boolean burnSubtitles = needVideo && subtitleMode == HlsHelper.SubtitleMode.BURN_IN;
+		if (needSubtitle && subtitleMode != HlsHelper.SubtitleMode.WEBVTT) {
+			return null;
+		}
 		String filename = resource.getFileName();
 
 		// Build the command line
@@ -98,7 +102,7 @@ public class FFmpegHlsVideo extends FFMpegVideo {
 		if (!needAudio) {
 			cmdList.add("-an");
 		}
-		if (!needSubtitle && !(needVideo && HlsHelper.hasExplicitTrackSelection(resource))) {
+		if (!needSubtitle && !burnSubtitles) {
 			cmdList.add("-sn");
 		}
 		cmdList.add("-i");
@@ -109,9 +113,8 @@ public class FFmpegHlsVideo extends FFMpegVideo {
 		}
 
 		List<String> videoFilters = List.of();
-		if (needVideo && HlsHelper.hasExplicitTrackSelection(resource)) {
-			var subtitle = resource.getMediaSubtitle();
-			params.setSid(subtitle != null && subtitle.getId() != MediaLang.DUMMY_ID ? subtitle : null);
+		if (needVideo && (burnSubtitles || HlsHelper.hasExplicitTrackSelection(resource))) {
+			params.setSid(burnSubtitles ? resource.getMediaSubtitle() : null);
 			// HLS uses copyts, so subtitle timestamps must not be shifted on seeks.
 			videoFilters = getVideoFilterOptions(resource, media, params, false, true, true);
 			cmdList.addAll(videoFilters);

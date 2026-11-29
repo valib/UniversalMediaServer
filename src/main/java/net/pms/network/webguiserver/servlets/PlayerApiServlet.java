@@ -1293,7 +1293,8 @@ public class PlayerApiServlet extends GuiHttpServlet {
 		if (mimeType.equals(FormatConfiguration.MIMETYPE_AUTO) && media.getMimeType() != null) {
 			mimeType = media.getMimeType();
 		}
-		if (item.getFormat().isVideo()) {
+		boolean hls = item.getFormat().isVideo() && item.isTranscoded() && item.getTranscodingSettings().getEngine() instanceof FFmpegHlsVideo;
+		if (!hls && item.getFormat().isVideo()) {
 			if (PMS.getConfiguration().getWebPlayerSubs() &&
 					item.getMediaSubtitle() != null &&
 					item.getMediaSubtitle().isExternal()) {
@@ -1305,7 +1306,7 @@ public class PlayerApiServlet extends GuiHttpServlet {
 
 		try {
 			//hls part
-			if (item.getFormat().isVideo() && item.isTranscoded() && item.getTranscodingSettings().getEngine() instanceof FFmpegHlsVideo) {
+			if (hls) {
 				resp.setHeader("Server", MediaServer.getServerName());
 				if (uri.endsWith("/chapters.vtt")) {
 					String response = HlsHelper.getChaptersWebVtt(item);
