@@ -355,6 +355,8 @@ public class SubtitleUtils {
 			} catch (IOException ex) {
 				params.getSid().setSubCharacterSet(null);
 				LOGGER.warn("Exception during external file charset detection.", ex);
+				// Never continue with the original when its cache copy could not be created.
+				return null;
 			}
 		} else {
 			FileUtils.copyFile(tempSubs, convertedSubs);
@@ -456,9 +458,8 @@ public class SubtitleUtils {
 		}
 
 		try {
-			tempSubsFile = new File(
-				CONFIGURATION.getTempFolder(),
-				FilenameUtils.getBaseName(fileName) + "." + outputSubtitleType.getExtension()
+			tempSubsFile = File.createTempFile(
+				"ums-subtitles-", "." + outputSubtitleType.getExtension(), CONFIGURATION.getTempFolder()
 			);
 		} catch (IOException e1) {
 			LOGGER.debug("Subtitles conversion finished with error: " + e1);
@@ -619,8 +620,8 @@ public class SubtitleUtils {
 			subsFileCharset = StandardCharsets.UTF_8;
 		}
 		Mode3D mode3D = media.getDefaultVideoTrack().get3DLayout();
-		boolean isOU = mode3D == Mode3D.ABL || mode3D == Mode3D.ABR || mode3D == Mode3D.AB2L;
-		boolean isSBS = mode3D == Mode3D.SBSL || mode3D == Mode3D.SBSR || mode3D == Mode3D.SBS2L;
+		boolean isOU = mode3D == Mode3D.ABL || mode3D == Mode3D.ABR || mode3D == Mode3D.AB2L || mode3D == Mode3D.AB2R;
+		boolean isSBS = mode3D == Mode3D.SBSL || mode3D == Mode3D.SBSR || mode3D == Mode3D.SBS2L || mode3D == Mode3D.SBS2R;
 		if (mode3D == null) {
 			LOGGER.debug("The 3D layout not recognized for the 3D video");
 			throw new NullPointerException("The 3D layout not recognized for the 3D video");

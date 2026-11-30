@@ -96,6 +96,15 @@ public class FFMpegVideo extends Engine {
 	/** The {@link Configuration} key for the custom FFmpeg path. */
 	public static final String KEY_FFMPEG_PATH = "ffmpeg_path";
 
+	/**
+	 * FFmpeg's {@code stereo3d} filter copies the Stereo 3D side data of the
+	 * source to the frames it converts, so the encoders would mark the new
+	 * picture with the layout it no longer has (the frame packing SEI of x264
+	 * and the user data of MPEG-2 follow the frame, not the x264 option).
+	 * What the output must carry is written from the output layout.
+	 */
+	static final String DELETE_STEREO_SIDE_DATA = "sidedata=mode=delete:type=STEREO3D";
+
 	/** The {@link Configuration} key for the FFmpeg executable type. */
 	public static final String KEY_FFMPEG_EXECUTABLE_TYPE = "ffmpeg_executable_type";
 	public static final String NAME = "FFmpeg Video";
@@ -312,7 +321,14 @@ public class FFMpegVideo extends Engine {
 			StringUtils.isNotBlank(renderer3DOutputFormat) &&
 			!stereoLayout.equals(renderer3DOutputFormat)
 		) {
-			filterChain.add("stereo3d=" + stereoLayout + ":" + renderer3DOutputFormat);
+			MediaVideo.Mode3D sourceLayout = defaultVideoTrack.get3DLayout();
+			if (isUnpackedBeforeScaling(sourceLayout)) {
+				// Scaling a picture that interleaves the views would mix them
+				filterChain.addAll(0, getStereoConversionFilters(sourceLayout, renderer3DOutputFormat));
+			} else {
+				filterChain.add("stereo3d=" + stereoLayout + ":" + renderer3DOutputFormat);
+				filterChain.add(DELETE_STEREO_SIDE_DATA);
+			}
 		}
 
 		if (!filterChain.isEmpty()) {
@@ -460,11 +476,16 @@ public class FFMpegVideo extends Engine {
 //				transcodeOptions.add("copy");
 
 			MediaVideo defaultVideoTrack = media.getDefaultVideoTrack();
-			if (defaultVideoTrack != null) {
-				if (canMuxVideoWithFFmpeg) {
+			if (defaultVideoTrack != null || type() == Format.VIDEO) {
+				if (canMuxVideoWithFFmpeg && defaultVideoTrack != null) {
 					if (!customFFmpegOptions.contains("-c:v")) {
 						transcodeOptions.add("-c:v");
 						transcodeOptions.add("copy");
+						String framePackingFilter = getFramePackingBitstreamFilter(defaultVideoTrack, getExecutable());
+						if (framePackingFilter != null && !customFFmpegOptions.contains("-bsf")) {
+							transcodeOptions.add("-bsf:v");
+							transcodeOptions.add(framePackingFilter);
+						}
 					}
 				} else if (encodingFormat.isTranscodeToMPEG2() && !dtsRemux) {
 					if (!customFFmpegOptions.contains("-c:v")) {
@@ -503,9 +524,14 @@ public class FFMpegVideo extends Engine {
 							transcodeOptions.add("31");
 						}
 
-						// Tell x264 to signal frame-packed 3D in the elementary stream,
-						// otherwise renderers that auto-detect 3D show the video flat
-						if (!customFFmpegOptions.contains("-x264-params")) {
+						// Signal frame-packed 3D in the elementary stream,
+						// otherwise renderers that auto-detect 3D show the video flat.
+						// x264 does not write the message for a right eye first layout, h264_metadata does
+						String framePackingFilter = getFramePackingBitstreamFilter(getOutputLayout(defaultVideoTrack, renderer), "h264_metadata", getExecutable());
+						if (framePackingFilter != null && !customFFmpegOptions.contains("-bsf")) {
+							transcodeOptions.add("-bsf:v");
+							transcodeOptions.add(framePackingFilter);
+						} else if (!customFFmpegOptions.contains("-x264-params")) {
 							String framePackingArrangement = getFramePackingArrangement(defaultVideoTrack, renderer);
 							if (framePackingArrangement != null) {
 								transcodeOptions.add("-x264-params");
@@ -519,16 +545,23 @@ public class FFMpegVideo extends Engine {
 							transcodeOptions.add("-preset");
 							transcodeOptions.add("superfast");
 						}
+
+						// x265 does not write the message, hevc_metadata does
+						String framePackingFilter = getFramePackingBitstreamFilter(getOutputLayout(defaultVideoTrack, renderer), "hevc_metadata", getExecutable());
+						if (framePackingFilter != null && !customFFmpegOptions.contains("-bsf")) {
+							transcodeOptions.add("-bsf:v");
+							transcodeOptions.add(framePackingFilter);
+						}
 					}
 
-					if (defaultVideoTrack.getBitDepth() == 8 || !renderer.isVideoBitDepthSupportedForAllFiletypes(10)) {
+					if ((defaultVideoTrack != null && defaultVideoTrack.getBitDepth() == 8) || !renderer.isVideoBitDepthSupportedForAllFiletypes(10)) {
 						transcodeOptions.add("-pix_fmt");
 						transcodeOptions.add("yuv420p");
 					}
 				}
 
 				// this makes FFmpeg output HDR metadata, and Dolby Vision metadata if we output MP4 (only HDR if we are outputting MPEG-TS)
-				if (defaultVideoTrack.getHDRFormatForRenderer() != null) {
+				if (defaultVideoTrack != null && defaultVideoTrack.getHDRFormatForRenderer() != null) {
 					transcodeOptions.add("-strict");
 					transcodeOptions.add("unofficial");
 				}
@@ -553,6 +586,61 @@ public class FFMpegVideo extends Engine {
 		}
 
 		return transcodeOptions;
+	}
+
+	/**
+	 * Tells whether the views of a layout are mixed inside the picture or
+	 * across pictures, so that the picture must be converted before it is
+	 * scaled, padded or has subtitles burned in.
+	 *
+	 * @param layout the 3D layout of the source
+	 * @return {@code true} for rows, columns, checkerboard and alternating frames
+	 */
+	static boolean isUnpackedBeforeScaling(MediaVideo.Mode3D layout) {
+		return layout != null && switch (layout) {
+			case IRL, IRR, ICL, ICR, AL, AR, CHL, CHR -> true;
+			default -> false;
+		};
+	}
+
+	/**
+	 * Returns the FFmpeg filters that turn a source in the given 3D layout
+	 * into the layout a renderer takes. A view is never resampled: FFmpeg's
+	 * {@code stereo3d} copies samples, and the checkerboard is compacted from
+	 * the samples each view owns.
+	 *
+	 * {@code stereo3d} has no checkerboard input, so that layout goes to side by side with
+	 * {@code geq}: view samples sit where the column and row add up to an even number
+	 * (left first) or an odd one (right first), and each row of a view is its samples in
+	 * order (ITU-T H.264 D.2.26, table D-9 value 0). {@code interpolation=n} is needed:
+	 * the default bilinear {@code p()} reads the neighbouring sample at the last column.
+	 *
+	 * {@code stereo3d=icr:...} gives the views swapped (FFmpeg 6.1), and {@code stereo3d=irr:ml}
+	 * gives the right view, so every one of these layouts first goes to side by side with the
+	 * left view first, the one conversion checked sample by sample for each of them, and from
+	 * there to the layout of the renderer. Columns with the right eye first are read as left
+	 * first and put on the other side.
+	 *
+	 * @param source the 3D layout of the source
+	 * @param output the {@code Output3DFormat} of the renderer, in lower case
+	 * @return the filters, in order
+	 */
+	static List<String> getStereoConversionFilters(MediaVideo.Mode3D source, String output) {
+		List<String> filters = new ArrayList<>();
+		switch (source) {
+			case CHL, CHR -> {
+				int phase = source == MediaVideo.Mode3D.CHL ? 0 : 1;
+				String sample = "if(lt(X,W/2),p(2*X+mod(Y+" + phase + ",2),Y),p(2*(X-W/2)+1-mod(Y+" + phase + ",2),Y))";
+				filters.add("geq=interpolation=n:lum='" + sample + "':cb='" + sample + "':cr='" + sample + "'");
+			}
+			case ICR -> filters.add("stereo3d=icl:sbsr");
+			default -> filters.add("stereo3d=" + source.toString().toLowerCase(Locale.ROOT) + ":sbsl");
+		}
+		if (!"sbsl".equals(output)) {
+			filters.add("stereo3d=sbsl:" + output);
+		}
+		filters.add(DELETE_STEREO_SIDE_DATA);
+		return filters;
 	}
 
 	/**
@@ -587,16 +675,118 @@ public class FFMpegVideo extends Engine {
 			outputLayout = sourceLayout.toString().toLowerCase(Locale.ROOT);
 		}
 
-		// Anything else is either 2D output (ml, mr) or anaglyph, which is not frame-packed
-		if (outputLayout.startsWith("sbs")) {
+		return getFramePackingArrangementForOutput(outputLayout);
+	}
+
+	/**
+	 * Returns the x264 {@code frame-packing} value of an output layout.
+	 *
+	 * @param outputLayout the layout, in lower case
+	 * @return the value, or {@code null} for 2D output and anaglyph, which are not frame-packed
+	 */
+	static String getFramePackingArrangementForOutput(String outputLayout) {
+		// ITU-T H.264 D.2.26, table D-9
+		if (outputLayout.startsWith("ch")) {
+			return "0";
+		} else if (outputLayout.startsWith("ic")) {
+			return "1";
+		} else if (outputLayout.startsWith("ir")) {
+			return "2";
+		} else if (outputLayout.startsWith("sbs")) {
 			return "3";
 		} else if (outputLayout.startsWith("ab")) {
 			return "4";
-		} else if (outputLayout.startsWith("ir")) {
-			return "2";
+		} else if (outputLayout.equals("al") || outputLayout.equals("ar")) {
+			return "5";
 		}
 
 		return null;
+	}
+
+	/**
+	 * Returns the bitstream filter that writes the frame packing arrangement
+	 * SEI while the video is copied, or {@code null} when the video is not
+	 * frame-packed 3D, is not H.264 or H.265, or FFmpeg cannot write it.
+	 *
+	 * A container-level stereoscopic tag, like Matroska's {@code StereoMode},
+	 * does not survive a remux to MPEG-TS, and the renderers that auto-detect
+	 * 3D read the in-stream SEI (see {@link #getFramePackingArrangement}).
+	 * Copying the video would drop the signal that re-encoding keeps, so the
+	 * message is written by {@code h264_metadata} or {@code hevc_metadata}
+	 * without touching the picture.
+	 *
+	 * @param defaultVideoTrack the video track being copied
+	 * @param ffmpegPath the FFmpeg executable
+	 * @return the value for {@code -bsf:v}, or {@code null}
+	 */
+	static String getFramePackingBitstreamFilter(MediaVideo defaultVideoTrack, String ffmpegPath) {
+		if (defaultVideoTrack == null || !defaultVideoTrack.is3d() || defaultVideoTrack.multiViewIsAnaglyph()) {
+			return null;
+		}
+
+		String filter;
+		if (defaultVideoTrack.isH264()) {
+			filter = "h264_metadata";
+		} else if (defaultVideoTrack.isH265()) {
+			filter = "hevc_metadata";
+		} else {
+			return null;
+		}
+
+		return getFramePackingBitstreamFilter(defaultVideoTrack.get3DLayout(), filter, ffmpegPath);
+	}
+
+	private static String getFramePackingBitstreamFilter(MediaVideo.Mode3D layout, String filter, String ffmpegPath) {
+		String options = getFramePackingFilterOptions(layout);
+		if (options == null || !FFmpegOptions.isFramePackingSupported(ffmpegPath, filter)) {
+			return null;
+		}
+
+		return filter + "=frame_packing=insert:" + options;
+	}
+
+	/**
+	 * Returns the 3D layout a transcode outputs: the one the renderer asked
+	 * for, else the one of the source.
+	 */
+	private static MediaVideo.Mode3D getOutputLayout(MediaVideo defaultVideoTrack, Renderer renderer) {
+		if (defaultVideoTrack == null || !defaultVideoTrack.is3d()) {
+			return null;
+		}
+
+		String outputLayout = renderer.getOutput3DFormat();
+		if (StringUtils.isBlank(outputLayout)) {
+			return defaultVideoTrack.get3DLayout();
+		}
+
+		try {
+			return MediaVideo.Mode3D.valueOf(outputLayout.toUpperCase(Locale.ROOT));
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * Returns the {@code h264_metadata} and {@code hevc_metadata} options for
+	 * a 3D layout. The SEI does not tell half from full resolution, so the
+	 * half and full layouts give the same options.
+	 *
+	 * @param layout the 3D layout of the video
+	 * @return the options, or {@code null} for a layout without a frame
+	 *         packing arrangement
+	 */
+	static String getFramePackingFilterOptions(MediaVideo.Mode3D layout) {
+		if (layout == null) {
+			return null;
+		}
+
+		return switch (layout) {
+			case SBSL, SBS2L -> "frame_packing_type=side_by_side:frame_packing_view=left_first";
+			case SBSR, SBS2R -> "frame_packing_type=side_by_side:frame_packing_view=right_first";
+			case ABL, AB2L -> "frame_packing_type=top_bottom:frame_packing_view=left_first";
+			case ABR, AB2R -> "frame_packing_type=top_bottom:frame_packing_view=right_first";
+			default -> null;
+		};
 	}
 
 	/**
@@ -1028,7 +1218,10 @@ public class FFMpegVideo extends Engine {
 		boolean canMuxVideoWithFFmpegIfTsMuxerIsNotUsed = false;
 		String prependFfmpegTraceReason = "Not muxing the video stream with FFmpeg because ";
 		if (!(renderer instanceof OutputOverride)) {
-			if (!renderer.doesDefaultVideoStreamMatchTranscodingGoal(media, encodingFormat)) {
+			if (defaultVideoTrack == null) {
+				canMuxVideoWithFFmpeg = false;
+				LOGGER.debug(prependFfmpegTraceReason + "video stream metadata is missing.");
+			} else if (!renderer.doesDefaultVideoStreamMatchTranscodingGoal(media, encodingFormat)) {
 				canMuxVideoWithFFmpeg = false;
 				LOGGER.debug(prependFfmpegTraceReason + "the video codec is not the same as the transcoding goal.");
 			} else if (item.isInsideTranscodeFolder()) {
@@ -1085,7 +1278,10 @@ public class FFMpegVideo extends Engine {
 		if (!(renderer instanceof OutputOverride) && configuration.isFFmpegMuxWithTsMuxerWhenCompatible()) {
 			// Decide whether to defer to tsMuxeR or continue to use FFmpeg
 			String prependTraceReason = "Not muxing the video stream with tsMuxeR via FFmpeg because ";
-			if (item.isInsideTranscodeFolder()) {
+			if (defaultVideoTrack == null) {
+				deferToTsmuxer = false;
+				LOGGER.debug(prependTraceReason + "video stream metadata is missing.");
+			} else if (item.isInsideTranscodeFolder()) {
 				deferToTsmuxer = false;
 				LOGGER.debug(prependTraceReason + "the file is being played via a FFmpeg entry in the TRANSCODE folder.");
 			} else if (!renderer.isVideoStreamTypeSupportedInTranscodingContainer(media, encodingFormat, FormatConfiguration.MPEGTS)) {

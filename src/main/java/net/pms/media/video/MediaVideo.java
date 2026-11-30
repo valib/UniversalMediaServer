@@ -774,7 +774,19 @@ public class MediaVideo extends MediaLang implements Cloneable {
 				"side by side (left eye first)",
 				"side by side (right eye first)",
 				"half top-bottom (left eye first)",
-				"half side by side (left eye first)" -> false;
+				"half top-bottom (right eye first)",
+				"half side by side (left eye first)",
+				"half side by side (right eye first)",
+				"row interleaved (left eye first)",
+				"row interleaved (right eye first)",
+				"column interleaved (left eye first)",
+				"column interleaved (right eye first)",
+				"both eyes laced in one block (left eye first)",
+				"both eyes laced in one block (right eye first)",
+				"checkerboard (left eye first)",
+				"checkerboard (right eye first)",
+				"checkboard (left eye first)",
+				"checkboard (right eye first)" -> false;
 			default -> true;
 		};
 	}
@@ -800,8 +812,39 @@ public class MediaVideo extends MediaLang implements Cloneable {
 			case "half top-bottom (left eye first)" -> {
 				return Mode3D.AB2L;
 			}
+			case "half top-bottom (right eye first)" -> {
+				return Mode3D.AB2R;
+			}
 			case "half side by side (left eye first)" -> {
 				return Mode3D.SBS2L;
+			}
+			case "half side by side (right eye first)" -> {
+				return Mode3D.SBS2R;
+			}
+			case "row interleaved (left eye first)" -> {
+				return Mode3D.IRL;
+			}
+			case "row interleaved (right eye first)" -> {
+				return Mode3D.IRR;
+			}
+			case "column interleaved (left eye first)" -> {
+				return Mode3D.ICL;
+			}
+			case "column interleaved (right eye first)" -> {
+				return Mode3D.ICR;
+			}
+			case "both eyes laced in one block (left eye first)" -> {
+				return Mode3D.AL;
+			}
+			case "both eyes laced in one block (right eye first)" -> {
+				return Mode3D.AR;
+			}
+			// MediaInfo spells it "Checkboard"
+			case "checkerboard (left eye first)", "checkboard (left eye first)" -> {
+				return Mode3D.CHL;
+			}
+			case "checkerboard (right eye first)", "checkboard (right eye first)" -> {
+				return Mode3D.CHR;
 			}
 			case "arcg" -> {
 				return Mode3D.ARCG;
@@ -1103,6 +1146,14 @@ public class MediaVideo extends MediaLang implements Cloneable {
 		ABR,
 		AB2L,
 		AB2R,
+		IRL,
+		IRR,
+		ICL,
+		ICR,
+		AL,
+		AR,
+		CHL,
+		CHR,
 		ARCG,
 		ARCH,
 		ARCC,

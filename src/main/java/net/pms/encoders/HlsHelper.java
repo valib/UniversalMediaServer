@@ -70,7 +70,7 @@ public class HlsHelper {
 
 	enum SubtitleMode { OFF, WEBVTT, BURN_IN }
 
-	static boolean hasExplicitTrackSelection(StoreItem item) {
+	public static boolean hasExplicitTrackSelection(StoreItem item) {
 		return item.isInsideTranscodeFolder() || item.getParent() instanceof ChapterFileTranscodeVirtualFolder;
 	}
 
@@ -81,6 +81,10 @@ public class HlsHelper {
 		}
 		if (hasExplicitTrackSelection(item)) {
 			return selected == null ? SubtitleMode.OFF : SubtitleMode.BURN_IN;
+		}
+		// The web player receives external text tracks through PlayerApiServlet.
+		if (renderer instanceof WebGuiRenderer && selected != null && selected.isExternal() && selected.getType().isText()) {
+			return SubtitleMode.WEBVTT;
 		}
 		if (selected == null || (selected.isEmbedded() && selected.getType().isText() &&
 			(renderer instanceof WebGuiRenderer || renderer.streamSubsForTranscodedVideo()))) {
@@ -225,7 +229,8 @@ public class HlsHelper {
 				if (offerSubtitles && mediaSubtitle.isEmbedded() && mediaSubtitle.getType().isText()) {
 					subtitleAdded = true;
 					sb.append("#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"sub1\",CHARACTERISTICS=\"public.accessibility.transcribes-spoken-dialog\",AUTOSELECT=YES");
-					boolean isDefault = selectedSubtitle == null ? mediaSubtitle.isDefault() : selectedSubtitle.getId() == mediaSubtitle.getId();
+					boolean isDefault = selectedSubtitle == null ? mediaSubtitle.isDefault() :
+						selectedSubtitle.isEmbedded() && selectedSubtitle.getId() == mediaSubtitle.getId();
 					sb.append(",DEFAULT=").append(isDefault ? "YES" : "NO");
 					sb.append(",FORCED=NO");
 					String subtitleName;

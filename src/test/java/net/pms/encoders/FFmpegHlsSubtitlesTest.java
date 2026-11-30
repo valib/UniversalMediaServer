@@ -14,6 +14,7 @@ import net.pms.media.audio.MediaAudio;
 import net.pms.media.subtitle.MediaSubtitle;
 import net.pms.media.video.MediaVideo;
 import net.pms.renderers.Renderer;
+import net.pms.renderers.devices.WebGuiRenderer;
 import net.pms.store.container.FileTranscodeVirtualFolder;
 import net.pms.store.item.RealFile;
 import org.junit.jupiter.api.BeforeEach;
@@ -176,6 +177,33 @@ class FFmpegHlsSubtitlesTest {
 		command = command();
 		assertTrue(command.get(command.indexOf("-filter_complex") + 1).contains("0:s:1]overlay"));
 		assertFalse(HlsHelper.getHLSm3u8(item, renderer, "/").contains("TYPE=SUBTITLES"));
+	}
+
+	@Test
+	void webPlayerStreamsExternalTextWithoutBurningOrDefaultingAnEmbeddedTrack() throws Exception {
+		item.setParent(null);
+		var config = renderer.getUmsConfiguration();
+		renderer = new WebGuiRenderer(null, 0, "Chrome", "cs") {
+			@Override
+			public void setUserId(int userId) {
+				// This command test does not need an account or database.
+			}
+
+			@Override
+			public UmsConfiguration getUmsConfiguration() {
+				return config;
+			}
+		};
+		params.setMediaRenderer(renderer);
+		var sub = subtitle(0); // Sidecars can share an id with an embedded track.
+		sub.setExternalFileOnly(new File("film.cs.srt"));
+		item.setMediaSubtitle(sub);
+		assertFalse(command().contains("-filter_complex"));
+		String playlist = HlsHelper.getHLSm3u8(item, renderer, "/");
+		assertTrue(playlist.contains("TYPE=SUBTITLES"));
+		assertFalse(playlist.contains("DEFAULT=YES"));
+		item.setParent(new FileTranscodeVirtualFolder(renderer, item));
+		assertTrue(command().contains("-filter_complex"));
 	}
 
 	@Test
