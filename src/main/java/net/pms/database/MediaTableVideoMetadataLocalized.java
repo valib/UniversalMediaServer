@@ -22,6 +22,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import net.pms.external.tmdb.TMDB;
 import net.pms.media.video.metadata.VideoMetadataLocalized;
 import org.apache.commons.lang3.StringUtils;
@@ -31,6 +33,7 @@ import org.slf4j.LoggerFactory;
 public final class MediaTableVideoMetadataLocalized extends MediaTable {
 	private static final Logger LOGGER = LoggerFactory.getLogger(MediaTableVideoMetadataLocalized.class);
 	public static final String TABLE_NAME = "VIDEO_METADATA_LOCALIZED";
+	private static final long EMPTY_RESULT_RETRY_MILLIS = TimeUnit.MINUTES.toMillis(15);
 
 	/**
 	 * Table version must be increased every time a change is done to the table
@@ -207,7 +210,10 @@ public final class MediaTableVideoMetadataLocalized extends MediaTable {
 						metadata.setPoster(rs.getString(COL_POSTER));
 						metadata.setTagline(rs.getString(COL_TAGLINE));
 						metadata.setTitle(rs.getString(COL_TITLE));
-						result.put(rs.getString(COL_LANGUAGE), metadata);
+						// Empty lookups must reach the database again so their retry delay can expire.
+						if (!metadata.isEmpty()) {
+							result.put(rs.getString(COL_LANGUAGE), metadata);
+						}
 					}
 				}
 			}
@@ -250,6 +256,17 @@ public final class MediaTableVideoMetadataLocalized extends MediaTable {
 		final Integer season,
 		final String episode
 	) {
+		return getVideoMetadataLocalized(connection, id, fromTvSeries, language,
+			() -> TMDB.getVideoMetadataLocalized(language, mediaType, imdbId, tmdbId, season, episode));
+	}
+
+	static VideoMetadataLocalized getVideoMetadataLocalized(
+		final Connection connection,
+		final Long id,
+		final boolean fromTvSeries,
+		final String language,
+		final Supplier<VideoMetadataLocalized> lookup
+	) {
 		if (connection == null || id == null || id < 0 || StringUtils.isBlank(language)) {
 			return null;
 		}
@@ -264,16 +281,23 @@ public final class MediaTableVideoMetadataLocalized extends MediaTable {
 					result.setPoster(rs.getString(COL_POSTER));
 					result.setTagline(rs.getString(COL_TAGLINE));
 					result.setTitle(rs.getString(COL_TITLE));
-					return result;
+					if (!result.isEmpty()) {
+						return result;
+					}
+					long modified = rs.getLong(COL_MODIFIED);
+					long now = System.currentTimeMillis();
+					if (modified <= now && modified > now - EMPTY_RESULT_RETRY_MILLIS) {
+						return null;
+					}
 				}
 			}
 		} catch (SQLException e) {
 			LOGGER.error("Database error in " + TABLE_NAME + " for \"{}\": {}", id, e.getMessage());
 			LOGGER.trace("", e);
 		}
-		//here we now we do not have the language in db, let search it.
-		LOGGER.trace("Looking for localized metadata for \"{}\": {}", mediaType, id);
-		VideoMetadataLocalized result = TMDB.getVideoMetadataLocalized(language, mediaType, imdbId, tmdbId, season, episode);
+		// Retry missing translations and expired empty results.
+		LOGGER.trace("Looking for localized metadata for {} {}", fromTvSeries ? "TV series" : "file", id);
+		VideoMetadataLocalized result = lookup.get();
 		//remove not translated fields from base data
 		if (result != null) {
 			VideoMetadataLocalized baseData;
@@ -298,7 +322,7 @@ public final class MediaTableVideoMetadataLocalized extends MediaTable {
 			}
 		}
 		set(connection, id, fromTvSeries, result, language);
-		return result;
+		return result == null || result.isEmpty() ? null : result;
 	}
 
 	public static void clearVideoMetadataLocalized(final Connection connection, final Long id, final boolean fromTvSeries) {

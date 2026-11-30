@@ -16,6 +16,8 @@
  */
 package net.pms.media.video.metadata;
 
+import org.apache.commons.lang3.StringUtils;
+
 public class VideoMetadataLocalized {
 	private String homepage;
 	private String overview;
@@ -23,6 +25,10 @@ public class VideoMetadataLocalized {
 	private String tagline;
 	private String title;
 	private Long tmdbID;
+
+	public boolean isEmpty() {
+		return StringUtils.isAllBlank(homepage, overview, poster, tagline, title);
+	}
 
 	public String getHomepage() {
 		return homepage;

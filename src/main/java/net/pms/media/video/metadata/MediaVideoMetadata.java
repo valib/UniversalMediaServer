@@ -597,7 +597,8 @@ public class MediaVideoMetadata {
 	}
 
 	private boolean hasTranslation(String lang) {
-		return this.translations != null && this.translations.containsKey(lang.toLowerCase());
+		VideoMetadataLocalized translation = this.translations == null ? null : this.translations.get(lang.toLowerCase());
+		return translation != null && !translation.isEmpty();
 	}
 
 	private VideoMetadataLocalized getTranslation(String lang) {
