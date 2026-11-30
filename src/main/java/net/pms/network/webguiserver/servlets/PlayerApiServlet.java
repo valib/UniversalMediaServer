@@ -1422,6 +1422,9 @@ public class PlayerApiServlet extends GuiHttpServlet {
 					} else {
 						//we need to hls stream
 						AsyncContext async = req.startAsync();
+						// Extracting a full subtitle track can exceed the servlet's default timeout.
+						// HlsTranscodeCache applies its own encoder progress timeout.
+						async.setTimeout(0);
 						InputStream in = HlsHelper.getInputStream(uri, item);
 						if (in != null) {
 							StartStopListener startStopListener = null;
