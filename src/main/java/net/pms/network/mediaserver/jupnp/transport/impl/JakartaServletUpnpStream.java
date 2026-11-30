@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import net.pms.network.HttpServletHelper;
 import net.pms.network.mediaserver.MediaServer;
+import org.eclipse.jetty.io.EofException;
 import org.jupnp.model.message.Connection;
 import org.jupnp.model.message.StreamRequestMessage;
 import org.jupnp.model.message.StreamResponseMessage;
@@ -80,6 +81,10 @@ public abstract class JakartaServletUpnpStream extends UpnpStream {
 					HttpServletHelper.logHttpServletResponse(getRequest(), getResponse(), null, false);
 				}
 			}
+		} catch (EofException e) {
+			// The transport is closed; attempting a 500 response cannot reach the client.
+			LOGGER.debug("UPnP connection closed before the exchange completed: {}", e.getMessage());
+			responseException(e);
 		} catch (IOException e) {
 			LOGGER.error("Exception occurred during UPnP stream processing", e);
 			if (!getResponse().isCommitted()) {
