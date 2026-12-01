@@ -20,28 +20,35 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.net.SocketTimeoutException;
 import java.net.URI;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.eclipse.jetty.client.Request;
+import org.eclipse.jetty.io.ClientConnector;
+import org.eclipse.jetty.io.Transport;
+import org.eclipse.jetty.util.Promise;
 import org.junit.jupiter.api.AfterAll;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.jupnp.model.message.StreamRequestMessage;
 import org.jupnp.model.message.StreamResponseMessage;
 import org.jupnp.model.message.UpnpRequest;
 import org.jupnp.transport.impl.jetty.StreamClientConfigurationImpl;
-import org.jupnp.transport.spi.StreamClient;
 
 /**
  * Check that Jetty Http Client can handle special upnp methods
@@ -53,11 +60,9 @@ public class JettyStreamClientImplTest {
 
 	@BeforeAll
 	public static void CreateServer() throws IOException {
-		ExecutorService executorService = Executors.newFixedThreadPool(10);
-		InetSocketAddress inetSocketAddress = new InetSocketAddress(InetAddress.getLocalHost(), 0);
+		InetSocketAddress inetSocketAddress = new InetSocketAddress("127.0.0.1", 0);
 		server = HttpServer.create(inetSocketAddress, 0);
 		server.createContext("/", new RequestHttpHandler());
-		server.setExecutor(executorService);
 		server.start();
 		host = server.getAddress().getAddress().getHostAddress() + ":" + server.getAddress().getPort();
 	}
@@ -109,41 +114,63 @@ public class JettyStreamClientImplTest {
 	}
 
 	@Test
-	public void testClientConnectTimeout() {
-		ExecutorService executorService = Executors.newFixedThreadPool(2);
-		StreamClientConfigurationImpl configuration = new StreamClientConfigurationImpl(executorService, 1);
-		StreamClient client = JettyTransportConfiguration.INSTANCE.createStreamClient(executorService, configuration);
-		//non routable ip
-		StreamRequestMessage requestMessage = new StreamRequestMessage(UpnpRequest.Method.GET, URI.create("http://10.253.252.251/"));
+	@Timeout(10)
+	public void requestTimesOutWhileTheServerWithholdsItsResponse() throws InterruptedException {
+		CountDownLatch received = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		server.createContext("/pending", exchange -> {
+			try {
+				received.countDown();
+				release.await(8, TimeUnit.SECONDS);
+				exchange.sendResponseHeaders(200, -1);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			} finally {
+				exchange.close();
+			}
+		});
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		StreamClientConfigurationImpl configuration = new StreamClientConfigurationImpl(executor, 1);
+		var client = JettyTransportConfiguration.INSTANCE.createStreamClient(executor, configuration);
 		try {
-			//timeout to 1 second
-			long start = System.currentTimeMillis();
-			StreamResponseMessage responseMessage = client.sendRequest(requestMessage);
-			assertNull(responseMessage);
-			long run = System.currentTimeMillis() - start;
-			assertTrue(run < 1500);
-		} catch (InterruptedException ex) {
-			fail(ex);
+			StreamRequestMessage message = new StreamRequestMessage(UpnpRequest.Method.GET, URI.create("http://" + host + "/pending"));
+			long start = System.nanoTime();
+			assertNull(client.sendRequest(message));
+			long elapsed = System.nanoTime() - start;
+			assertEquals(0, received.getCount(), "The server must receive the request before it times out");
+			assertTrue(elapsed >= TimeUnit.SECONDS.toNanos(1) && elapsed < TimeUnit.SECONDS.toNanos(4),
+				"Unexpected request duration: " + TimeUnit.NANOSECONDS.toMillis(elapsed) + " ms");
+		} finally {
+			release.countDown();
+			client.stop();
+			executor.shutdownNow();
+			server.removeContext("/pending");
 		}
 	}
 
 	@Test
-	public void testJettyClientConnectTimeout() {
-		ExecutorService executorService = Executors.newFixedThreadPool(2);
-		StreamClientConfigurationImpl configuration = new StreamClientConfigurationImpl(executorService, 1);
-		JettyStreamClientImpl clients = new JettyStreamClientImpl(configuration);
-		//non routable ip
-		StreamRequestMessage requestMessage = new StreamRequestMessage(UpnpRequest.Method.GET, URI.create("http://10.253.252.251/"));
-
-		Request request = clients.createRequest(requestMessage);
-		//timeout to 1 second
-		long start = System.currentTimeMillis();
-		ExecutionException e = assertThrows(ExecutionException.class, () -> {
-			clients.createCallable(requestMessage, request).call();
-		});
-		assertEquals(SocketTimeoutException.class, e.getCause().getClass());
-		long run = System.currentTimeMillis() - start;
-		assertTrue(run < 1500);
+	@Timeout(10)
+	public void jettyUsesTheConfiguredConnectTimeoutAndPropagatesIt() {
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		StreamClientConfigurationImpl configuration = new StreamClientConfigurationImpl(executor, 3);
+		JettyStreamClientImpl client = new JettyStreamClientImpl(configuration);
+		try {
+			assertEquals(3000, client.httpClient.getConnectTimeout());
+			SocketTimeoutException timeout = new SocketTimeoutException("Connect Timeout");
+			StreamRequestMessage message = new StreamRequestMessage(UpnpRequest.Method.GET, URI.create("http://" + host + "/"));
+			Request request = client.createRequest(message).transport(new Transport.TCPIP() {
+				@Override
+				public void connect(SocketAddress address, Map<String, Object> context) {
+					Promise<?> connection = (Promise<?>) context.get(ClientConnector.CONNECTION_PROMISE_CONTEXT_KEY);
+					connection.failed(timeout);
+				}
+			});
+			ExecutionException failure = assertThrows(ExecutionException.class, () -> client.createCallable(message, request).call());
+			assertSame(timeout, failure.getCause());
+		} finally {
+			client.stop();
+			executor.shutdownNow();
+		}
 	}
 
 	@Test

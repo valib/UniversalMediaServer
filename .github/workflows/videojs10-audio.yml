@@ -19,6 +19,7 @@ on:
       - 'src/test/java/net/pms/io/BufferedOutputFileImplTest.java'
       - 'src/test/java/net/pms/encoders/FFmpegHlsSubtitlesTest.java'
       - 'src/test/java/net/pms/encoders/TranscodeReconnectTest.java'
+      - 'src/test/java/net/pms/encoders/TranscodeSeekTest.java'
       - 'src/main/java/net/pms/network/webguiserver/servlets/PlayerApiServlet.java'
       - 'src/main/java/net/pms/parsers/MediaInfoParser.java'
       - 'src/main/java/net/pms/store/StoreItem.java'
@@ -65,9 +66,9 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends gstreamer1.0-gl xvfb xauth
       - name: Build UMS
         run: mvn -B -s .github/videojs10-maven-settings.xml -P testing -DskipTests compile org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath -Dmdep.outputFile=target/audio-classpath
-      - name: Check transcode reconnects, buffer reads, timestamps and HLS encoder options
+      - name: Check transcode seeks, reconnects, buffer reads, timestamps and HLS encoder options
         if: matrix.browser == 'chromium'
-        run: mvn -B -s .github/videojs10-maven-settings.xml -P testing -Dtest=BufferedOutputFileImplTest,FFmpegHlsSubtitlesTest,TranscodeReconnectTest test
+        run: mvn -B -s .github/videojs10-maven-settings.xml -P testing -Dtest=BufferedOutputFileImplTest,FFmpegHlsSubtitlesTest,TranscodeReconnectTest,TranscodeSeekTest test
       - name: Build the production client and install browsers
         working-directory: react-client
         run: |

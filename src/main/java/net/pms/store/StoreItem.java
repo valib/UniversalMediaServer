@@ -92,6 +92,8 @@ public abstract class StoreItem extends StoreResource {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(StoreItem.class);
 	private static final int STOP_PLAYING_DELAY = 4000;
+	private static final int STREAM_WAIT_MS = 5000;
+	private static final int STREAM_RETRY_INTERVAL_MS = 500;
 	private static final double CONTAINER_OVERHEAD = 1.04;
 
 	/**
@@ -937,6 +939,7 @@ public abstract class StoreItem extends StoreResource {
 
 		// (Re)start transcoding process if necessary
 		ProcessWrapper previousProcess = externalProcess;
+		int streamWaitMillis = STREAM_WAIT_MS;
 		if (externalProcess == null || externalProcess.isDestroyed() || hlsConfiguration != null) {
 			// First playback attempt => start new transcoding process
 			LOGGER.debug("Starting transcode/remux of " + getName() + " with media info: " + mediaInfo);
@@ -945,9 +948,9 @@ public abstract class StoreItem extends StoreResource {
 				// This must be a resume - so need to set lastTimeSeek to avoid a restart of the process
 				// from a new seek request to the same resume point
 				LOGGER.debug("Setting last time seek (from resume) to: " + params.getTimeSeek() + " seconds");
-				lastTimeSeek = params.getTimeSeek();
 			}
 
+			lastTimeSeek = params.getTimeSeek();
 			externalProcess = startTranscode(params);
 		} else if (params.getTimeSeek() > 0 && mediaInfo != null && mediaInfo.isMediaParsed() && mediaInfo.getDurationInSeconds() > 0) {
 
@@ -963,28 +966,17 @@ public abstract class StoreItem extends StoreResource {
 
 				params.setMinBufferSize(1);
 
-				new Thread(externalProcess::stopProcess, "External Process Stopper").start();
-
-				ProcessWrapper newExternalProcess = getTranscodingSettings().getEngine().launchTranscode(this, mediaInfo, params);
-
-				try {
-					Thread.sleep(1000);
-				} catch (InterruptedException e) {
-					LOGGER.error(null, e);
-					Thread.currentThread().interrupt();
-				}
-
-				if (newExternalProcess == null) {
-					LOGGER.trace("External process instance is null... sounds not good");
-				}
-
-				externalProcess = newExternalProcess;
+				externalProcess = null;
+				new Thread(previousProcess::stopProcess, "External Process Stopper").start();
+				externalProcess = getTranscodingSettings().getEngine().launchTranscode(this, mediaInfo, params);
+				// A restarted engine has an extra second to publish its stream.
+				streamWaitMillis += 1000;
 			}
 		}
 
 		boolean newlyStarted = externalProcess != previousProcess;
 		try {
-			return openTranscodeStream(externalProcess, low, newlyStarted);
+			return openTranscodeStream(externalProcess, low, newlyStarted, streamWaitMillis);
 		} catch (ReleasedBufferException | DiscardedPositionException e) {
 			boolean replayDiscardedRange = e instanceof DiscardedPositionException;
 			if (newlyStarted || (replayDiscardedRange && !(this instanceof RealFile))) {
@@ -998,7 +990,7 @@ public abstract class StoreItem extends StoreResource {
 			}
 			InputStream stream = null;
 			try {
-				stream = openTranscodeStream(replacement, low, true);
+				stream = openTranscodeStream(replacement, low, true, STREAM_WAIT_MS);
 				if (stream == null) {
 					return null;
 				}
@@ -1054,15 +1046,16 @@ public abstract class StoreItem extends StoreResource {
 		return process;
 	}
 
-	private static InputStream openTranscodeStream(ProcessWrapper process, long low, boolean newlyStarted) throws IOException {
+	private InputStream openTranscodeStream(ProcessWrapper process, long low, boolean newlyStarted, int streamWaitMillis) throws IOException {
 		if (process == null) {
 			return null;
 		}
+
 		InputStream is = process.getInputStream(low);
-		for (int retry = 0; is == null && retry < 10; retry++) {
-			LOGGER.debug("Waiting 500 ms for the transcoder output stream");
+		for (int waited = 0; is == null && waited < streamWaitMillis; waited += STREAM_RETRY_INTERVAL_MS) {
+			LOGGER.debug("Waiting for transcoder output stream");
 			try {
-				Thread.sleep(500);
+				Thread.sleep(STREAM_RETRY_INTERVAL_MS);
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 				break;
@@ -1070,18 +1063,13 @@ public abstract class StoreItem extends StoreResource {
 			is = process.getInputStream(low);
 		}
 
-		// fail fast: don't leave a process running indefinitely if it's
-		// not producing output after params.waitbeforestart milliseconds + 5 seconds
-		// this cleans up lingering MEncoder web video transcode processes that hang
-		// instead of exiting
-		// A reused process may be serving the first reader and refusing a second one.
+		// A reused process may still be serving an existing reader.
 		if (is == null && newlyStarted && !process.isDestroyed()) {
-			Runnable r = () -> {
-				LOGGER.error("External input stream instance is null... stopping process");
-				process.stopProcess();
-			};
-
-			new Thread(r, "Hanging External Process Stopper").start();
+			LOGGER.error("Transcoder output stream unavailable, stopping process");
+			if (externalProcess == process) {
+				externalProcess = null;
+			}
+			new Thread(process::stopProcess, "Hanging External Process Stopper").start();
 		}
 
 		return is;

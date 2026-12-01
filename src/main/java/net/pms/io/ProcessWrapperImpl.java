@@ -46,7 +46,7 @@ public class ProcessWrapperImpl extends Thread implements ProcessWrapper {
 	private String[] cmdArray;
 	private boolean nullable;
 	private ArrayList<ProcessWrapper> attachedProcesses;
-	private volatile BufferedOutputFile bo = null;
+	private volatile BufferedOutputFile outputBuffer;
 	private boolean keepStdout;
 	private boolean keepStderr;
 	private volatile boolean success;
@@ -131,6 +131,7 @@ public class ProcessWrapperImpl extends Thread implements ProcessWrapper {
 	public void run() {
 		ProcessBuilder pb = new ProcessBuilder(cmdArray);
 		boolean consumerClosesBuffer = false;
+		BufferedOutputFile buffer = null;
 		try {
 			if (LOGGER.isDebugEnabled()) {
 				LOGGER.debug("Starting {}", ProcessUtil.dbgWashCmds(cmdArray));
@@ -200,11 +201,11 @@ public class ProcessWrapperImpl extends Thread implements ProcessWrapper {
 
 			if (useByteArrayStdConsumer) {
 				stdoutConsumer = new ByteArrayOutputStreamConsumer(process.getInputStream(), params);
-				bo = stdoutConsumer.getBuffer();
+				buffer = stdoutConsumer.getBuffer();
 			} else if (params.getInputPipes()[0] != null) {
 				LOGGER.debug("Reading pipe: {}", params.getInputPipes()[0].getInputPipe());
-				bo = params.getInputPipes()[0].getDirectBuffer();
-				if (bo == null || params.isLosslessAudio() || params.isLossyAudio() || params.isNoVideoEncode()) {
+				buffer = params.getInputPipes()[0].getDirectBuffer();
+				if (buffer == null || params.isLosslessAudio() || params.isLossyAudio() || params.isNoVideoEncode()) {
 					InputStream is = params.getInputPipes()[0].getInputStream();
 
 					if (params.isAvidemux()) {
@@ -212,9 +213,9 @@ public class ProcessWrapperImpl extends Thread implements ProcessWrapper {
 					}
 
 					stdoutConsumer = new OutputBufferConsumer(is, params);
-					bo = stdoutConsumer.getBuffer();
+					buffer = stdoutConsumer.getBuffer();
 				}
-				bo.attachThread(this);
+				buffer.attachThread(this);
 				new OutputTextLogger(process.getInputStream()).start();
 			} else if (params.isLog()) {
 				stdoutConsumer = keepStdout ?
@@ -222,8 +223,8 @@ public class ProcessWrapperImpl extends Thread implements ProcessWrapper {
 					new OutputTextLogger(process.getInputStream());
 			} else {
 				stdoutConsumer = new OutputBufferConsumer(process.getInputStream(), params);
-				bo = stdoutConsumer.getBuffer();
-				bo.attachThread(this);
+				buffer = stdoutConsumer.getBuffer();
+				buffer.attachThread(this);
 			}
 
 			if (stdoutConsumer != null) {
@@ -231,6 +232,8 @@ public class ProcessWrapperImpl extends Thread implements ProcessWrapper {
 				stdoutConsumer.start();
 				consumerClosesBuffer = stdoutConsumer instanceof OutputBufferConsumer;
 			}
+			// Seek requests can ask for the stream as soon as launchTranscode returns.
+			outputBuffer = buffer;
 
 			if (params.getStdIn() != null) {
 				params.getStdIn().push(process.getOutputStream());
@@ -264,8 +267,8 @@ public class ProcessWrapperImpl extends Thread implements ProcessWrapper {
 			stopProcess();
 		} finally {
 			try {
-				if (bo != null && !consumerClosesBuffer) {
-					bo.close();
+				if (buffer != null && !consumerClosesBuffer) {
+					buffer.close();
 				}
 			} catch (IOException ioe) {
 				LOGGER.debug("Error closing buffered output file: {}", ioe.getMessage());
@@ -329,17 +332,13 @@ public class ProcessWrapperImpl extends Thread implements ProcessWrapper {
 	 * @return The {@link BufferedOutputByteArrayImpl} or {@code null}.
 	 */
 	public BufferedOutputByteArrayImpl getOutputByteArray() {
-		return bo instanceof BufferedOutputByteArrayImpl ? (BufferedOutputByteArrayImpl) bo : null;
+		return outputBuffer instanceof BufferedOutputByteArrayImpl bytes ? bytes : null;
 	}
 
 	@Override
 	public InputStream getInputStream(long seek) throws IOException {
-		if (bo != null) {
-			return bo.getInputStream(seek);
-		} else if (stdoutConsumer != null && stdoutConsumer.getBuffer() != null) {
-			return stdoutConsumer.getBuffer().getInputStream(seek);
-		}
-		return null;
+		BufferedOutputFile buffer = outputBuffer;
+		return buffer == null ? null : buffer.getInputStream(seek);
 	}
 
 	public List<String> getOtherResults() {
@@ -385,9 +384,9 @@ public class ProcessWrapperImpl extends Thread implements ProcessWrapper {
 			}
 			if (stdoutConsumer != null && stdoutConsumer.getBuffer() != null) {
 				stdoutConsumer.getBuffer().reset();
-			} else if (bo != null) {
+			} else if (outputBuffer != null) {
 				// A directly buffered pipe has no stdout consumer.
-				bo.reset();
+				outputBuffer.reset();
 			}
 		}
 	}
