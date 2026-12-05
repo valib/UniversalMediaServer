@@ -32,6 +32,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -411,9 +412,7 @@ public class APIUtils {
 							tvSeasonFromFilename == null ||
 							tvSeasonFromAPI == null ||
 							!tvSeasonFromFilename.equals(tvSeasonFromAPI) ||
-							isBlank(tvEpisodeNumberFromFilename) ||
-							isBlank(tvEpisodeNumberFromAPI) ||
-							!tvEpisodeNumberFromFilename.startsWith(tvEpisodeNumberFromAPI) ||
+							!episodeNumbersMatch(tvEpisodeNumberFromFilename, tvEpisodeNumberFromAPI) ||
 							(isBlank(seriesIMDbIDFromAPI) && tmdbTvIDFromAPI == null)
 						)
 					) ||
@@ -566,6 +565,46 @@ public class APIUtils {
 			}
 		}
 		GuiManager.setSecondaryStatusLine(null);
+	}
+
+	/**
+	 * Match the first episode when only one side identifies a combined episode.
+	 * Some providers return "1-02" for a file named S01E01, while a multi-episode
+	 * file can also be identified by metadata for its first episode. When both
+	 * sides specify multiple episodes, their complete episode numbers must agree.
+	 */
+	static boolean episodeNumbersMatch(String filenameEpisodes, String apiEpisodes) {
+		if (isBlank(filenameEpisodes) || isBlank(apiEpisodes)) {
+			return false;
+		}
+		// Daily shows use a month/day instead of an episode number.
+		if (filenameEpisodes.matches("[0-9]{2}/[0-9]{2}")) {
+			return filenameEpisodes.equals(apiEpisodes);
+		}
+		int[] fromFilename = parseEpisodeNumbers(filenameEpisodes);
+		int[] fromApi = parseEpisodeNumbers(apiEpisodes);
+		return fromFilename != null && fromApi != null &&
+			fromFilename[0] == fromApi[0] &&
+			(fromFilename.length == 1 || fromApi.length == 1 || Arrays.equals(fromFilename, fromApi));
+	}
+
+	private static int[] parseEpisodeNumbers(String episodes) {
+		if (!episodes.matches("[0-9]+(?:-[0-9]+)*")) {
+			return null;
+		}
+		String[] parts = episodes.split("-");
+		int[] result = new int[parts.length];
+		try {
+			for (int i = 0; i < parts.length; i++) {
+				result[i] = Integer.parseInt(parts[i]);
+				if (i > 0 && result[i] <= result[i - 1]) {
+					return null;
+				}
+			}
+		} catch (NumberFormatException e) {
+			return null;
+		}
+		return result;
 	}
 
 	/**
