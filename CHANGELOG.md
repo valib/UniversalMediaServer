@@ -2,23 +2,98 @@
 
 ## [Unreleased]
 
+## [15.11.0](https://github.com/UniversalMediaServer/UniversalMediaServer/compare/15.10.0...15.11.0) (2026-12-04)
+
 ### General
+- Scan newly shared folders in the background (thanks, Rafael Santos!)
 - Improved support for 3D videos (thanks, Daniel Ramos!)
 - Fixed a media scanner crash while hashing files
 - Fixed FFmpeg on macOS pre-10.15 (#6388) (thanks, @elektronen!)
 - Fixed file compatibility on some media players
 - Increased validation of dependency downloads
+- Fixed support for Arabic language
+- Leave the original subtitle alone when the cache cannot be written (thanks, Daniel Ramos!)
+- Fixed parsing of embedded cover art
+- Fixed the web UI not working after disabling authentication (thanks, Michał Fox!)
 
 ### Media players
 - Added recognition of the Flat Headset renderer (thanks, Daniel Ramos!)
+- Improved support for 4K vertical video on VLC for iOS and macOS
+
+### Translation updates via Crowdin
+- Fixed broken Greek translations
+- Chinese (Simplified) (54%) (thanks, ayiii!)
+- Dutch (100%) (thanks, Lefteye!)
+- English (United Kingdom) (46%) (thanks, Andi Chandler!)
+- French (100%) (thanks, Fredo1650!)
+- Slovak (100%)
 
 ### Dependencies
+- Migrated to NPM from Yarn
 - Bump `@playwright/test` from 1.64.1 to 1.65.1 ([#6500](https://github.com/UniversalMediaServer/UniversalMediaServer/pull/6500))
+- Bump `@tabler/icons-react` from 3.49.0 to 3.53.0 ([#6516](https://github.com/UniversalMediaServer/UniversalMediaServer/pull/6516))
 - Bump `@types/lodash` from 4.17.26 to 4.17.27 ([#6448](https://github.com/UniversalMediaServer/UniversalMediaServer/pull/6448))
-- Bump `axios` from 1.20.0 to 1.21.0
+- Bump `awalsh128/cache-apt-pkgs-action` from 1.6.3 to 2.0.0
+- Bump `axios` from 1.20.0 to 1.21.1
+- Bump `cross-spawn` from 7.0.6 to 7.1.2
+- Bump `com.github.oshi:oshi-core` from 7.7.1 to 7.7.2
+- Bump `eslint-plugin-react-refresh` from 0.5.7 to 0.5.8 ([#6517](https://github.com/UniversalMediaServer/UniversalMediaServer/pull/6517))
 - Bump `follow-redirects` from 1.16.1 to 1.16.2 ([#6447](https://github.com/UniversalMediaServer/UniversalMediaServer/pull/6447))
-- Bump `typescript-eslint` from 8.71.1 to 8.72.1 ([#6449](https://github.com/UniversalMediaServer/UniversalMediaServer/pull/6449))
+- Bump `jetty` from 12.1.14 to 12.1.15
+- Bump `logback` from 1.6.5 to 1.6.7
+- Bump `Node.js` from 22.15.0 to 22.23.5
+- Bump `org.slf4j:slf4j-api` from 2.0.18 to 2.0.20
+- Bump `react-router` from 7.18.4 to 7.18.7 ([#6519](https://github.com/UniversalMediaServer/UniversalMediaServer/pull/6519))
+- Bump `typescript-eslint` from 8.71.1 to 8.72.2 ([#6449](https://github.com/UniversalMediaServer/UniversalMediaServer/pull/6449))
 - Bump `vite` from 7.3.7 to 7.3.8 ([#6488](https://github.com/UniversalMediaServer/UniversalMediaServer/pull/6488))
+
+## [16.0.0-b1](https://github.com/UniversalMediaServer/UniversalMediaServer/compare/15.10.0...16.0.0-b1) (2026-11-14)
+
+### BREAKING CHANGES
+- We no longer support x86 (32-bit) architecture. This means we are losing the following 4 releases: Linux ARMel, Linux ARMhf, Linux x86, and Windows x86.
+
+### General
+- For a more detailed and readable list of changes in v16, see our docs at https://support.universalmediaserver.com/next/whats-new-in-v16#overview
+- Added a **Continue Watching** folder to the Media Library. It shows all videos that are in progress, as well as the next episodes for in-progress TV series, ordered by most recently watched
+
+  ![a video thumbnail for Continue Watching](./changelog-images/16.0.0-continue-watching.gif)
+- Added support for **[DI.fm (AudioAddict)](https://www.di.fm/) Events and Playlists**
+
+	[![a video thumbnail for DI.fm support](./changelog-images/16.0.0-difm.png)](https://github.com/user-attachments/assets/61d680d0-911b-4cd6-a564-cffc51b05e83)
+- Added support for **3-box configuration**
+- Added **[RadioBrowser](https://www.radio-browser.info/)** support for finding and adding radio stations to server side playlists. Search supports:
+	- station name
+	- country 
+	- language
+	- genre
+
+	[![a video thumbnail for RadioBrowser support](./changelog-images/16.0.0-radiobrowser.png)](https://github.com/user-attachments/assets/38193429-f478-4284-aa67-de2fd5a3da6e)
+- Added support for **liking/rating** for all media types (like videos, playlists, folders, etc.) via renderers and media players (before, it was only available for audio)
+
+	[![a video thumbnail for liking and rating support](./changelog-images/16.0.0-like.png)](https://github.com/user-attachments/assets/f6c6085c-dbf0-491b-afd3-ef7bc490caaa)
+- Added support for **updating album art** for all media types (like videos, playlists, folders, etc.) via renderers and media players (before, it was only available for audio)
+
+	[![a video thumbnail for updating album art](./changelog-images/16.0.0-album-art.png)](https://github.com/user-attachments/assets/5f5739b2-77da-43d3-b7e8-a53cd938cdb8)
+- Added support for **Album** and **Person** containers
+- Added support for updating renderers about specific files and containers that have changed
+- Added support for sending metadata to renderers
+- Added support for offering **HLS versions of videos** in renderer configs
+- Improved parsing of YouTube streams
+- **Portable backup/restore**: ratings_backup stores every entry in up to three flavours, so a rating survives a moved file and a changed mount point. Old backup files cannot be used any more!
+- The Ubuntu (default) **Docker release now uses Debian**. Ubuntu is a Debian fork so it shouldn't change much.
+- Increased startup performance by **~95%**
+- Improved **server responsiveness** while scanning files
+- Documented more configuration options in UMS.conf and DefaultRenderer.conf
+
+### Dependencies
+- Bump `ESLint` from 9.39.2 to 10.14.0
+- Bump `FFmpeg` from 8.1.2 to 9.0.2
+- Bump `git-commit-id-plugin` from 9.1.0 to 10.0.1
+- Bump `Java Runtime Environment` from 17 to 25
+- Bump `Lucene` from 9.12.3 to 10.6.0
+- Bump `Mantine` from 8.3.18 to 9.7.4
+- Bump `Typescript` from 5.9.3 to 6.0.3
+- Bump `Vite` from 7.3.7 to 8.3.5
 
 ## [15.10.0](https://github.com/UniversalMediaServer/UniversalMediaServer/compare/15.9.0...15.10.0) (2026-10-31)
 

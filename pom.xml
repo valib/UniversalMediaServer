@@ -21,7 +21,7 @@
 	<name>Universal Media Server</name>
 	<packaging>jar</packaging>
 
-	<version>15.10.0-SNAPSHOT</version>
+	<version>15.11.0</version>
 	
 	<url>https://www.universalmediaserver.com/</url>
 	<inceptionYear>2012</inceptionYear>
@@ -1000,7 +1000,7 @@
 					<installDirectory>react-client</installDirectory>
 					<workingDirectory>react-client</workingDirectory>
 					<nodeDownloadRoot>https://nodejs.org/download/release/</nodeDownloadRoot>
-					<nodeVersion>v22.15.0</nodeVersion>
+					<nodeVersion>v22.23.5</nodeVersion>
 					<environmentVariables>
 						<PUBLIC_URL>/</PUBLIC_URL>
 					</environmentVariables>
@@ -1024,29 +1024,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -1441,29 +1438,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -1587,29 +1581,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -1733,29 +1724,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -1878,29 +1866,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -2031,29 +2016,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -2184,29 +2166,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -2430,29 +2409,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -2675,29 +2651,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -2749,12 +2722,12 @@
 										<get src="${project.binaries-base}/osx/libmediainfo.dylib" dest="${project.binaries}/libmediainfo.dylib" usetimestamp="true" />
 										<get src="https://github.com/yt-dlp/yt-dlp/releases/download/2026.03.17/yt-dlp_macos" dest="${project.binaries}/osx/youtube-dl" usetimestamp="true" />
 										<get src="${project.binaries-base}/MediaInfo-License.html" dest="${project.binaries}/MediaInfo-License.html" usetimestamp="true" />
-										<get src="https://www.osxexperts.net/ffmpeg81arm.zip" dest="${project.basedir}/target/ffmpeg-macos-arm.zip" usetimestamp="true" />
+										<get src="https://www.universalmediaserver.com/binaries/osx/arm/ffmpeg81arm.zip" dest="${project.basedir}/target/ffmpeg-macos-arm.zip" usetimestamp="true" />
 										<unzip src="${project.basedir}/target/ffmpeg-macos-arm.zip" dest="${project.basedir}/target/ffmpeg-macos-arm"></unzip>
 
 										<!-- Copy and verify FFmpeg binary -->
 										<copy file="${project.basedir}/target/ffmpeg-macos-arm/ffmpeg" tofile="${project.binaries}/osx/arm/ffmpeg" overwrite="true" />
-										<checksum file="${project.binaries}/osx/arm/ffmpeg" property="9a08d61f9328e8164ba560ee7a79958e357307fcfeea6fe626b7d66cdc287028" verifyProperty="isFfmpegChecksumValid" algorithm="SHA-256" />
+										<checksum file="${project.binaries}/osx/arm/ffmpeg" property="937fe492095c1756eb831bf7c20c255aa1ba4f97520c2035815a34a7b893e05d" verifyProperty="isFfmpegChecksumValid" algorithm="SHA-256" />
 										<fail message="FFmpeg checksum validation failed"><condition><not><istrue value="${isFfmpegChecksumValid}" /></not></condition></fail>
 
 										<get src="${project.binaries-base}/osx/10.15/flac" dest="${project.binaries}/osx/10.15/flac" usetimestamp="true" />
@@ -2925,29 +2898,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -2999,12 +2969,12 @@
 										<get src="${project.binaries-base}/osx/libmediainfo.dylib" dest="${project.binaries}/libmediainfo.dylib" usetimestamp="true" />
 										<get src="https://github.com/yt-dlp/yt-dlp/releases/download/2026.03.17/yt-dlp_macos" dest="${project.binaries}/osx/youtube-dl" usetimestamp="true" />
 										<get src="${project.binaries-base}/MediaInfo-License.html" dest="${project.binaries}/MediaInfo-License.html" usetimestamp="true" />
-										<get src="https://www.osxexperts.net/ffmpeg81arm.zip" dest="${project.basedir}/target/ffmpeg-macos-arm.zip" usetimestamp="true" />
+										<get src="https://www.universalmediaserver.com/binaries/osx/arm/ffmpeg81arm.zip" dest="${project.basedir}/target/ffmpeg-macos-arm.zip" usetimestamp="true" />
 										<unzip src="${project.basedir}/target/ffmpeg-macos-arm.zip" dest="${project.basedir}/target/ffmpeg-macos-arm"></unzip>
 
 										<!-- Copy and verify FFmpeg binary -->
 										<copy file="${project.basedir}/target/ffmpeg-macos-arm/ffmpeg" tofile="${project.binaries}/osx/arm/ffmpeg" overwrite="true" />
-										<checksum file="${project.binaries}/osx/arm/ffmpeg" property="9a08d61f9328e8164ba560ee7a79958e357307fcfeea6fe626b7d66cdc287028" verifyProperty="isFfmpegChecksumValid" algorithm="SHA-256" />
+										<checksum file="${project.binaries}/osx/arm/ffmpeg" property="937fe492095c1756eb831bf7c20c255aa1ba4f97520c2035815a34a7b893e05d" verifyProperty="isFfmpegChecksumValid" algorithm="SHA-256" />
 										<fail message="FFmpeg checksum validation failed"><condition><not><istrue value="${isFfmpegChecksumValid}" /></not></condition></fail>
 
 										<get src="${project.binaries-base}/osx/10.15/flac" dest="${project.binaries}/osx/10.15/flac" usetimestamp="true" />
@@ -3174,29 +3144,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -3420,29 +3387,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -3838,29 +3802,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -3980,29 +3941,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -4122,29 +4080,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -4501,29 +4456,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
@@ -4644,29 +4596,26 @@
 						<artifactId>frontend-maven-plugin</artifactId>
 						<executions>
 							<execution>
-								<id>install node and corepack</id>
+								<id>install node and npm</id>
 								<goals>
-									<goal>install-node-and-corepack</goal>
+									<goal>install-node-and-npm</goal>
 								</goals>
 							</execution>
 							<!-- download Node.js dependencies -->
 							<execution>
-								<id>yarn install</id>
+								<id>npm install</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
-								<configuration>
-									<arguments>yarn install</arguments>
-								</configuration>
 							</execution>
 							<!-- compile the react client to the web directory -->
 							<execution>
-								<id>yarn build</id>
+								<id>npm run build</id>
 								<goals>
-									<goal>corepack</goal>
+									<goal>npm</goal>
 								</goals>
 								<configuration>
-									<arguments>yarn build</arguments>
+									<arguments>run build</arguments>
 								</configuration>
 							</execution>
 						</executions>
