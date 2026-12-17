@@ -296,7 +296,12 @@ public abstract class HttpServletHelper extends HttpServlet {
 				umsAsyncListener.onPrematureEnd(reason);
 			}
 		} finally {
-			context.complete();
+			try {
+				context.complete();
+			} catch (IllegalStateException e) {
+				// A disconnect or timeout can complete the request while the copy is running.
+				LOGGER.debug("Stream request was already completed when copying finished", e);
+			}
 		}
 	}
 
